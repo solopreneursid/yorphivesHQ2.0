@@ -20,6 +20,10 @@ from .evolution import Evolution, CHECKS
 from .corroboration import Corroboration
 from .archive import archive, verify_archive
 from .accounting import Accounting
+from .semantic import Semantic
+from .effectiveness import effectiveness
+from .candidate import compare
+from .retention import retention_plan
 from .coordination import plan as coordination_plan
 import getpass
 from pathlib import Path
@@ -29,6 +33,11 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description='yorphivesHQ2.0 local strategic core')
     parser.add_argument('--db', default='data/hq.sqlite3')
     cmds = parser.add_subparsers(dest='command', required=True)
+    p=cmds.add_parser('archive-retention'); p.add_argument('directory'); p.add_argument('--keep',type=int,default=3)
+    cmds.add_parser('semantic-list')
+    cmds.add_parser('effectiveness')
+    p=cmds.add_parser('semantic-generate'); p.add_argument('evidence_id'); p.add_argument('model')
+    p=cmds.add_parser('candidate-test'); p.add_argument('candidate_id'); p.add_argument('baseline'); p.add_argument('candidate'); p.add_argument('fixture'); p.add_argument('expected')
     for name in ('init', 'status', 'verify', 'list'):
         cmds.add_parser(name)
     for name in ('export', 'backup'):
@@ -158,7 +167,12 @@ def main(argv=None):
         with Store(a.db, create=a.command == 'init') as store:
             if a.command not in ('owner-enroll', 'owner-rotate', 'owner-recovery-enroll', 'owner-recover', 'review-authenticated', 'strategy-critique', 'update-critique', 'claim-attest') and not fresh_init:
                 owner_gate(store, a.command)
-            if a.command == 'cash-list': result=Accounting(store).list()
+            if a.command == 'archive-retention': result=retention_plan(a.directory,a.keep)
+            elif a.command == 'semantic-list': result=Semantic(store).list()
+            elif a.command == 'semantic-generate': result=Semantic(store).generate(a.evidence_id,a.model)
+            elif a.command == 'effectiveness': result=effectiveness(store)
+            elif a.command == 'candidate-test': result=compare(store,a.candidate_id,a.baseline,a.candidate,a.fixture,a.expected)
+            elif a.command == 'cash-list': result=Accounting(store).list()
             elif a.command == 'cash-record': result={'entry_id':Accounting(store).record(a.reference,a.day,a.direction,a.paise,a.evidence_id,a.description,a.reverses)}
             elif a.command == 'archive-create': result=archive(store,a.directory)
             elif a.command == 'claim-list': result=Corroboration(store).list()

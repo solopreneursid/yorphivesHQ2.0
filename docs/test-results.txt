@@ -104,6 +104,19 @@ test_inventory_and_disable (test_mind.MindTests.test_inventory_and_disable) ... 
 test_owner_auth (test_mind.MindTests.test_owner_auth) ... ok
 test_private_paths (test_mind.MindTests.test_private_paths) ... ok
 test_sandbox_unavailable_no_charge (test_mind.MindTests.test_sandbox_unavailable_no_charge) ... ok
+test_archive_retention_non_destructive (test_release012.ReleaseTests.test_archive_retention_non_destructive) ... ok
+test_artifact_changed (test_release012.ReleaseTests.test_artifact_changed) ... ok
+test_backlog_rotation (test_release012.ReleaseTests.test_backlog_rotation) ... ok
+test_bad_quote_and_duplicate_keys (test_release012.ReleaseTests.test_bad_quote_and_duplicate_keys) ... ok
+test_draft_and_dedupe (test_release012.ReleaseTests.test_draft_and_dedupe) ... ok
+test_measurement_records_and_budget (test_release012.ReleaseTests.test_measurement_records_and_budget) ... ok
+test_no_deterministic_semantics (test_release012.ReleaseTests.test_no_deterministic_semantics) ... ok
+test_outcome_reassessment (test_release012.ReleaseTests.test_outcome_reassessment) ... ok
+test_preview_http_verification (test_release012.ReleaseTests.test_preview_http_verification) ... ok
+test_preview_payload_no_bindings (test_release012.ReleaseTests.test_preview_payload_no_bindings) ... ok
+test_revocation_during_inference (test_release012.ReleaseTests.test_revocation_during_inference) ... ok
+test_sandbox_fails_closed (test_release012.ReleaseTests.test_sandbox_fails_closed) ... ok
+test_stale_qualification (test_release012.ReleaseTests.test_stale_qualification) ... ok
 test_authenticated_review_and_revocation (test_research.AuthTests.test_authenticated_review_and_revocation) ... ok
 test_owner_rotation_recovery (test_research.AuthTests.test_owner_rotation_recovery) ... ok
 test_review_broker_narrow_scope_and_daily_limit (test_research.AuthTests.test_review_broker_narrow_scope_and_daily_limit) ... ok
@@ -138,6 +151,6 @@ test_revoked_critic_invalidates (test_strategy.StrategyTests.test_revoked_critic
 test_revoked_evidence_reviewer (test_strategy.StrategyTests.test_revoked_evidence_reviewer) ... ok
 
 ----------------------------------------------------------------------
-Ran 138 tests in 2.121s
+Ran 151 tests in 3.636s
 
 OK

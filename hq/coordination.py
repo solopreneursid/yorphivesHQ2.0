@@ -31,7 +31,14 @@ def review_in_transaction(store):
         actions.append({'priority': priority, 'kind': kind, 'record_id': ref})
     counts = {'evidence_review': 0, 'source_disabled': 0, 'opportunities': 0}
     hosts = set()
-    rows = store.db.execute("SELECT event_id,payload FROM events WHERE kind='evidence' ORDER BY seq DESC LIMIT ?", (MAX_REVIEW_EVIDENCE,))
+    # Persist a scan cursor only through successful queued review results, not read-only dashboard access.
+    previous = store.db.execute("SELECT json_extract(payload,'$.output.next_evidence_cursor') FROM events WHERE kind='task_succeeded' AND json_extract(payload,'$.output.mode')='deterministic_triage' ORDER BY seq DESC LIMIT 1").fetchone()
+    cursor = (previous[0] or 0) if previous else 0
+    rows = list(store.db.execute("SELECT seq,event_id,payload FROM events WHERE kind='evidence' AND seq>? ORDER BY seq LIMIT ?", (cursor,MAX_REVIEW_EVIDENCE)))
+    if not rows and cursor:
+        cursor=0
+        rows=list(store.db.execute("SELECT seq,event_id,payload FROM events WHERE kind='evidence' ORDER BY seq LIMIT ?", (MAX_REVIEW_EVIDENCE,)))
+    next_cursor=rows[-1]['seq'] if rows else 0
     for row in rows:
         eid, e = row['event_id'], json.loads(row['payload'])
         r = latest.get(eid)
@@ -80,7 +87,7 @@ def review_in_transaction(store):
     if not any(s['enabled'] for s in sources.values()):
         add(3, 'enroll_research_sources')
     actions.sort(key=lambda a: (a['priority'], a['kind'], a['record_id'] or ''))
-    return {'mode':'deterministic_triage','counts':counts,'recent_evidence_limit':MAX_REVIEW_EVIDENCE,
+    return {'mode':'deterministic_triage','counts':counts,'recent_evidence_limit':MAX_REVIEW_EVIDENCE,'evidence_cursor':cursor,'next_evidence_cursor':next_cursor,
             'observed_https_host_count':len(hosts),'independent_corroboration_verified':False,
             'actions':actions[:MAX_ACTIONS], 'remaining_actions':max(0,len(actions)-MAX_ACTIONS),
             'authorization':'none','external_spend_paise':0,'semantic_opportunity_discovery':False}
