@@ -1,5 +1,6 @@
 """Independent local process: read-only scheduler and journal health probe."""
 import argparse
+from contextlib import closing
 import json
 from pathlib import Path
 import sqlite3
@@ -26,7 +27,7 @@ def probe(path):
     if size>=DEFAULT_STORAGE_LIMIT:alerts.append('storage_high_water')
     if not p.is_file():return {'state':'alert','alerts':alerts+['database_missing'],'service_state':service,'read_only':True}
     try:
-        with sqlite3.connect(p.as_uri()+'?mode=ro',uri=True,timeout=3) as db:
+        with closing(sqlite3.connect(p.as_uri()+'?mode=ro',uri=True,timeout=3)) as db:
             db.row_factory=sqlite3.Row
             db.execute('PRAGMA query_only=ON')
             db.execute('BEGIN')
