@@ -35,3 +35,12 @@ class ReleaseStagingTests(unittest.TestCase):
         dest=self.root/'stage'
         with self.assertRaises(ValueError):prepare(self.repo,dest,head)
         self.assertFalse(dest.exists())
+
+    def test_nested_manifest_name_is_not_excluded(self):
+        nested=self.repo/'nested';nested.mkdir()
+        (nested/'.hq2-release-manifest.json').write_text('tracked fixture')
+        self.git('add','nested');self.git('commit','-qm','nested fixture')
+        head=self.git('rev-parse','HEAD').strip();dest=self.root/'stage'
+        prepare(self.repo,dest,head)
+        (dest/'nested'/'.hq2-release-manifest.json').write_text('changed')
+        with self.assertRaises(ValueError):verify(dest,head)

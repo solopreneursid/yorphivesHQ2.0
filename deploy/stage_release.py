@@ -41,10 +41,14 @@ def _manifest(dest,commit):
     records={}
     for f in sorted(dest.rglob('*')):
         if f.is_symlink():raise ValueError('symlink in staged release')
-        if f.is_file() and f.name!=MANIFEST:
+        rel=f.relative_to(dest).as_posix()
+        if rel==MANIFEST:
+            if not f.is_file():raise ValueError('invalid root manifest')
+            continue
+        if f.is_file():
             if len(records)>=MAX_FILES or f.stat().st_size>MAX_ARCHIVE:raise ValueError('staged release exceeds budget')
-            records[f.relative_to(dest).as_posix()]=hashlib.sha256(f.read_bytes()).hexdigest()
-        elif not f.is_dir() and f.name!=MANIFEST:raise ValueError('nonregular release entry')
+            records[rel]=hashlib.sha256(f.read_bytes()).hexdigest()
+        elif not f.is_dir():raise ValueError('nonregular release entry')
     return {'format':1,'commit':commit,'files':records}
 
 def prepare(repo,destination,commit):
