@@ -1,0 +1,7 @@
+# v0.7.0 — Strategy and local console
+
+Introduces evidence-linked strategic opportunities, five explicit evaluation dimensions, mandatory counterarguments and validation plans, authenticated critical reviews by a distinct reviewer identity, evidence review version pinning, revocation-based reassessment, and superseding revisions. The candidate state is not a claim of factual truth, independent human expertise, commercial viability, or permission to execute. No market hypotheses have been seeded.
+
+The local console uses standard-library HTTP bound to IPv4 loopback, owner authentication on every read, origin/Host restrictions, no-store responses, escaped HTML, and no mutation routes. It exposes actual aggregate counts and opportunity status, not credentials or raw evidence. It is intended for a trusted local workstation only; public access needs a separately authenticated HTTPS architecture. Existing trusted POSIX owner and database security limitations remain. No live AI inference or research collection is introduced. The 64-opportunity cap is provisional; archival remains pending. Journal verification still scales with event history. No additional package, database, paid service, or AI API is required.
+
+Tests: run `python3 -m unittest discover -s tests -v`. Test fixtures are synthetic; no market conclusions are implied. Cloudflare serves a separately deployed public release snapshot, not a live core.

@@ -10,6 +10,8 @@ from .mind import Mind
 from .security import private_database, owner_gate, enroll_owner, rotate_owner, read_credential, Reviewers, enroll_recovery, recover_owner
 from .research import Research
 from .benchmark import qualify
+from .strategy import Strategy, DIMENSIONS
+from .console import make_server
 import getpass
 from pathlib import Path
 from .broker import serve as serve_broker
@@ -91,14 +93,32 @@ def main(argv=None):
     p = cmds.add_parser('research-add'); p.add_argument('--url', required=True); p.add_argument('--rationale', required=True)
     for name in ('research-disable', 'research-collect'):
         p = cmds.add_parser(name); p.add_argument('--source-id', required=True)
+    p = cmds.add_parser('strategy-propose')
+    for field in ('title','customer','problem','approach','counterargument','validation'):
+        p.add_argument('--'+field, required=True)
+    for dimension in DIMENSIONS:
+        p.add_argument('--'+dimension, action='append', default=[])
+    p.add_argument('--supersedes')
+    p = cmds.add_parser('strategy-critique'); p.add_argument('--reviewer-id',required=True); p.add_argument('--opportunity-id',required=True); p.add_argument('--verdict',choices=['advance','revise','reject'],required=True); p.add_argument('--rationale',required=True)
+    cmds.add_parser('strategy-list')
+    p = cmds.add_parser('console-run'); p.add_argument('--port',type=int,default=8765)
     a = parser.parse_args(argv)
     try:
         fresh_init = a.command == 'init' and not Path(a.db).exists()
         private_database(a.db, creating=a.command == 'init')
         with Store(a.db, create=a.command == 'init') as store:
-            if a.command not in ('owner-enroll', 'owner-rotate', 'owner-recovery-enroll', 'owner-recover', 'review-authenticated') and not fresh_init:
+            if a.command not in ('owner-enroll', 'owner-rotate', 'owner-recovery-enroll', 'owner-recover', 'review-authenticated', 'strategy-critique') and not fresh_init:
                 owner_gate(store, a.command)
-            if a.command == 'broker-run': result = serve_broker(store, a.socket, seconds=a.seconds, max_requests=a.max_requests)
+            if a.command == 'strategy-propose':
+                result = {'opportunity_id': Strategy(store).propose(title=a.title,customer=a.customer,problem=a.problem,approach=a.approach,counterargument=a.counterargument,validation=a.validation,dimensions={d:getattr(a,d) for d in DIMENSIONS},supersedes=a.supersedes)}
+            elif a.command == 'strategy-critique': result = {'event_id': Strategy(store).critique(a.reviewer_id,read_credential('Reviewer credential'),a.opportunity_id,a.verdict,a.rationale)}
+            elif a.command == 'strategy-list': result = Strategy(store).list()
+            elif a.command == 'console-run':
+                with make_server(a.db,a.port) as server:
+                    print(f'Local console: http://127.0.0.1:{server.server_port}/ (owner credential required)',file=sys.stderr,flush=True)
+                    server.serve_forever()
+                result = {'state':'stopped'}
+            elif a.command == 'broker-run': result = serve_broker(store, a.socket, seconds=a.seconds, max_requests=a.max_requests)
             elif a.command == 'owner-enroll': result = enroll_owner(store)
             elif a.command == 'owner-rotate': result = rotate_owner(store, read_credential('Current owner credential'))
             elif a.command == 'owner-recovery-enroll': result = enroll_recovery(store, read_credential('Current owner credential'))

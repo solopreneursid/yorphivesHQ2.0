@@ -15,6 +15,10 @@ test_missing_sandbox_records_no_success (test_benchmark.BenchmarkTests.test_miss
 test_envelope_and_scoped_authorization (test_broker.BrokerTests.test_envelope_and_scoped_authorization) ... ok
 test_real_unix_socket (test_broker.BrokerTests.test_real_unix_socket) ... ok
 test_reviewer_real_unix_socket (test_broker.BrokerTests.test_reviewer_real_unix_socket) ... ok
+test_auth_and_live_counts (test_console.ConsoleTests.test_auth_and_live_counts) ... ok
+test_host_origin_and_write_block (test_console.ConsoleTests.test_host_origin_and_write_block) ... ok
+test_html_escape (test_console.ConsoleTests.test_html_escape) ... ok
+test_rotated_credential (test_console.ConsoleTests.test_rotated_credential) ... ok
 test_append_only_and_tamper_detection (test_core.CoreTests.test_append_only_and_tamper_detection) ... ok
 test_backup_restore_export (test_core.CoreTests.test_backup_restore_export) ... ok
 test_foreign_database_not_initialized (test_core.CoreTests.test_foreign_database_not_initialized) ... ok
@@ -64,8 +68,17 @@ test_policy_and_limits (test_scheduler.SchedulerTests.test_policy_and_limits) ..
 test_queue_saturation_defers_schedule (test_scheduler.SchedulerTests.test_queue_saturation_defers_schedule) ... ok
 test_runner_stops_on_storage_limit (test_scheduler.SchedulerTests.test_runner_stops_on_storage_limit) ... ok
 test_storage_high_water_stops_before_dispatch (test_scheduler.SchedulerTests.test_storage_high_water_stops_before_dispatch) ... ok
+test_candidate_no_authority (test_strategy.StrategyTests.test_candidate_no_authority) ... ok
+test_changed_review_invalidates_candidate (test_strategy.StrategyTests.test_changed_review_invalidates_candidate) ... ok
+test_empty_and_unknown (test_strategy.StrategyTests.test_empty_and_unknown) ... ok
+test_evidence_review_after_proposal_requires_revision (test_strategy.StrategyTests.test_evidence_review_after_proposal_requires_revision) ... ok
+test_missing_evidence (test_strategy.StrategyTests.test_missing_evidence) ... ok
+test_operator_review_not_sufficient (test_strategy.StrategyTests.test_operator_review_not_sufficient) ... ok
+test_rejection (test_strategy.StrategyTests.test_rejection) ... ok
+test_revoked_critic_invalidates (test_strategy.StrategyTests.test_revoked_critic_invalidates) ... ok
+test_revoked_evidence_reviewer (test_strategy.StrategyTests.test_revoked_evidence_reviewer) ... ok
 
 ----------------------------------------------------------------------
-Ran 66 tests in 1.412s
+Ran 79 tests in 3.588s
 
 OK

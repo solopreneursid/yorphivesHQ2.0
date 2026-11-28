@@ -106,3 +106,15 @@ Use the returned source ID with `research-collect --source-id ID` only after con
 Use `reviewer-enroll --name NAME`, then `review-authenticated --reviewer-id ID --evidence-id ID --verdict accepted --rationale TEXT` with the reviewer credential; use `reviewer-revoke --reviewer-id ID` to stop further attestations. In production, reviewers should use the existing Unix socket from a different OS user, not share the owner account. Review envelope: `{"action":"review","reviewer_id":"ID","credential":"TOKEN","evidence_id":"ID","verdict":"accepted","rationale":"TEXT"}` plus newline. This grants no administrative or network access. Authentication proves possession of a credential, not independence or truth. Legacy operator attestations are retained and labeled; new research evidence requires authenticated review.
 
 `model-qualify --model ID` runs three versioned exact-answer tasks through the existing budget and sandbox policy. It refuses the deterministic memory summary. It records partial/failing results and distinguishes cached responses from measured wall time. This is a smoke qualification, not model quality certification or automatic model promotion.
+
+## v0.7.0: strategic hypotheses and local console
+
+All operations remain proposal-only. An opportunity is a structured hypothesis, not an approved investment. Register evidence, obtain authenticated reviews, then register a hypothesis with `strategy-propose` (run `python -m hq strategy-propose --help` for the five evidence dimensions). Missing evidence is allowed for research, but blocks advancement. A distinct enrolled reviewer uses `strategy-critique` to advance, revise or reject. `strategy-list` displays current readiness; a changed review or revoked reviewer invalidates an existing candidate. Use `--supersedes` to register a revised hypothesis. Reviewer credentials establish identity possession, not actual expertise or independence.
+
+Start the local read-only dashboard from the project directory on the POSIX host after enrolling the owner:
+
+```sh
+python3 -m hq console-run --port 8765
+```
+
+Open `http://127.0.0.1:8765/`; browser username is `owner`, password is your enrolled owner credential. Refresh manually to read current data. Do not bind, proxy or tunnel this HTTP service to the public Internet. There is no public runtime connection. Cloudflare's development snapshot is deliberately separate.
