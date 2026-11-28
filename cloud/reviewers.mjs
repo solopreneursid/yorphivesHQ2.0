@@ -24,6 +24,8 @@ export async function attest(j,id,token,raw,key){
  const a=await sha(token),b=data(row).credential_sha256;
  let diff=0;for(let n=0;n<64;n++)diff|=a.charCodeAt(n)^b.charCodeAt(n);
  if(diff)throw new DomainError("reviewer authentication required");
+ const previous=await j.storage.byKey(key);
+ if(!previous&&await j.storage.countActorSince("review","reviewer:"+id,new Date(Date.now()-86400000).toISOString())>=24)throw new DomainError("reviewer daily quota reached");
  const p=exact(raw,["evidence_id","verdict","rationale"]);
  if(!["accepted","rejected"].includes(p.verdict))throw new DomainError("invalid verdict");
  return j.record("review",{evidence_id:ref(p.evidence_id),verdict:p.verdict,rationale:str(p.rationale),assurance:"authenticated_reviewer_attestation",reviewer_id:id,independence_verified:false},key,"reviewer:"+id,head.hash);

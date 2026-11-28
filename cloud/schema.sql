@@ -23,3 +23,5 @@ CREATE TRIGGER IF NOT EXISTS hq2_chain_insert BEFORE INSERT ON hq2_events BEGIN
  THEN RAISE(ABORT,'invalid chain position') END;
 END;
 CREATE INDEX IF NOT EXISTS hq2_kind_seq ON hq2_events(kind,seq);
+CREATE INDEX IF NOT EXISTS hq2_actor_kind_ts ON hq2_events(actor,kind,ts);
+CREATE INDEX IF NOT EXISTS hq2_kind_ts ON hq2_events(kind,ts);

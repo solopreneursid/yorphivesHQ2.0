@@ -13,6 +13,7 @@ export class D1Storage {
  async evidenceAfter(after,limit){return (await this.query("SELECT * FROM hq2_events WHERE kind IN ('evidence','collected_evidence') AND seq>? ORDER BY seq LIMIT ?",after,limit).all()).results;}
  async recentEvidence(limit){return (await this.query("SELECT * FROM hq2_events WHERE kind IN ('evidence','collected_evidence') ORDER BY seq DESC LIMIT ?",limit).all()).results;}
  async workers(){return (await this.query("SELECT * FROM hq2_events WHERE kind='worker' ORDER BY seq LIMIT 16").all()).results;}
+ async countActorSince(kind,actor,since){return (await this.query("SELECT count(*) AS n FROM hq2_events WHERE kind=? AND actor=? AND ts>=?",kind,actor,since).first()).n;}
  async countSince(kind,since){return (await this.query("SELECT count(*) AS n FROM hq2_events WHERE kind=? AND ts>=?",kind,since).first()).n;}
  async byKind(kind,limit=64){return (await this.query("SELECT * FROM hq2_events WHERE kind=? ORDER BY seq DESC LIMIT ?",kind,limit).all()).results;}
  async append(e){
