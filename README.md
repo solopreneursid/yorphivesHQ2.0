@@ -1,4 +1,4 @@
-# yorphivesHQ2.0 — 0.6.0
+# yorphivesHQ2.0 — 0.8.0
 
 Independent greenfield strategic intelligence foundation. Nothing is imported from any existing YorpHives implementation. See `docs/foundational-definition.md` for the user-supplied governing specification.
 
@@ -118,3 +118,7 @@ python3 -m hq console-run --port 8765
 ```
 
 Open `http://127.0.0.1:8765/`; browser username is `owner`, password is your enrolled owner credential. Refresh manually to read current data. Do not bind, proxy or tunnel this HTTP service to the public Internet. There is no public runtime connection. Cloudflare's development snapshot is deliberately separate.
+
+## Financial intelligence (v0.8.0)
+
+YorpFinance calculates bounded INR cash-flow scenarios for strategic opportunities, records evidence gaps and shows projections in the authenticated local console. See [v0.8.0 release notes](docs/release-0.8.0.md) for the JSON input contract, calculation scope and limitations. Use `python3 -m hq finance-project --help` and `python3 -m hq finance-list`. No forecast grants financial authority.

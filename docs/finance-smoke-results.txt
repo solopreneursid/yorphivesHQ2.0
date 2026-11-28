@@ -1,0 +1,2 @@
+PASS owner-authenticated CLI create/list, 18 evidence gaps, exact base calculation
+PASS journal integrity after projection

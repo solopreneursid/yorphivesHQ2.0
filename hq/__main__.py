@@ -12,6 +12,7 @@ from .research import Research
 from .benchmark import qualify
 from .strategy import Strategy, DIMENSIONS
 from .console import make_server
+from .finance import Finance
 import getpass
 from pathlib import Path
 from .broker import serve as serve_broker
@@ -101,6 +102,8 @@ def main(argv=None):
     p.add_argument('--supersedes')
     p = cmds.add_parser('strategy-critique'); p.add_argument('--reviewer-id',required=True); p.add_argument('--opportunity-id',required=True); p.add_argument('--verdict',choices=['advance','revise','reject'],required=True); p.add_argument('--rationale',required=True)
     cmds.add_parser('strategy-list')
+    p = cmds.add_parser('finance-project'); p.add_argument('--opportunity-id',required=True); p.add_argument('--title',required=True); p.add_argument('--months',type=int,required=True); p.add_argument('--input',required=True); p.add_argument('--supersedes')
+    cmds.add_parser('finance-list')
     p = cmds.add_parser('console-run'); p.add_argument('--port',type=int,default=8765)
     a = parser.parse_args(argv)
     try:
@@ -113,6 +116,13 @@ def main(argv=None):
                 result = {'opportunity_id': Strategy(store).propose(title=a.title,customer=a.customer,problem=a.problem,approach=a.approach,counterargument=a.counterargument,validation=a.validation,dimensions={d:getattr(a,d) for d in DIMENSIONS},supersedes=a.supersedes)}
             elif a.command == 'strategy-critique': result = {'event_id': Strategy(store).critique(a.reviewer_id,read_credential('Reviewer credential'),a.opportunity_id,a.verdict,a.rationale)}
             elif a.command == 'strategy-list': result = Strategy(store).list()
+            elif a.command == 'finance-project':
+                with Path(a.input).open('rb') as handle: raw=handle.read(65537)
+                if len(raw)>65536: raise DomainError('financial input exceeds 64 KiB')
+                try: scenarios=json.loads(raw)
+                except (ValueError,UnicodeError,RecursionError) as exc: raise DomainError('invalid financial JSON') from exc
+                result={'projection_id':Finance(store).create(a.opportunity_id,a.title,a.months,scenarios,a.supersedes)}
+            elif a.command == 'finance-list': result=Finance(store).list()
             elif a.command == 'console-run':
                 with make_server(a.db,a.port) as server:
                     print(f'Local console: http://127.0.0.1:{server.server_port}/ (owner credential required)',file=sys.stderr,flush=True)

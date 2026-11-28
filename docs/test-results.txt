@@ -28,6 +28,18 @@ test_invalid_data_atomic (test_core.CoreTests.test_invalid_data_atomic) ... ok
 test_missing_database_fails_closed (test_core.CoreTests.test_missing_database_fails_closed) ... ok
 test_reopen_and_idempotent_init (test_core.CoreTests.test_reopen_and_idempotent_init) ... ok
 test_review_and_recommendation (test_core.CoreTests.test_review_and_recommendation) ... ok
+test_immediate_gap_and_recovery (test_finance.CalculationTests.test_immediate_gap_and_recovery) ... ok
+test_input_validation (test_finance.CalculationTests.test_input_validation) ... ok
+test_loss_and_zero_margin (test_finance.CalculationTests.test_loss_and_zero_margin) ... ok
+test_profitable_and_payback (test_finance.CalculationTests.test_profitable_and_payback) ... ok
+test_zero_cost_and_negative_margin (test_finance.CalculationTests.test_zero_cost_and_negative_margin) ... ok
+test_backup_retains_financial_projection (test_finance.FinanceTests.test_backup_retains_financial_projection) ... ok
+test_console_actual_records_and_escape (test_finance.FinanceTests.test_console_actual_records_and_escape) ... ok
+test_invalid_data_no_append (test_finance.FinanceTests.test_invalid_data_no_append) ... ok
+test_no_data_or_authority (test_finance.FinanceTests.test_no_data_or_authority) ... ok
+test_operator_review_not_authenticated (test_finance.FinanceTests.test_operator_review_not_authenticated) ... ok
+test_pin_review_and_revise (test_finance.FinanceTests.test_pin_review_and_revise) ... ok
+test_superseded_opportunity_and_projection (test_finance.FinanceTests.test_superseded_opportunity_and_projection) ... ok
 test_concurrent_workers_no_duplicate_completion (test_flow.FlowTests.test_concurrent_workers_no_duplicate_completion) ... ok
 test_interruption_rolls_back (test_flow.FlowTests.test_interruption_rolls_back) ... ok
 test_limits (test_flow.FlowTests.test_limits) ... ok
@@ -79,6 +91,6 @@ test_revoked_critic_invalidates (test_strategy.StrategyTests.test_revoked_critic
 test_revoked_evidence_reviewer (test_strategy.StrategyTests.test_revoked_evidence_reviewer) ... ok
 
 ----------------------------------------------------------------------
-Ran 79 tests in 3.588s
+Ran 91 tests in 3.641s
 
 OK
