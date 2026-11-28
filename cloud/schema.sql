@@ -3,7 +3,7 @@ CREATE TABLE IF NOT EXISTS hq2_events(
  seq INTEGER PRIMARY KEY CHECK(seq BETWEEN 1 AND 2048),
  event_id TEXT NOT NULL UNIQUE CHECK(length(event_id)=36),
  ts TEXT NOT NULL,
- kind TEXT NOT NULL CHECK(kind IN ('genesis','evidence','review','worker','schedule','tick','hypothesis','critique','lesson')),
+ kind TEXT NOT NULL CHECK(kind IN ('genesis','evidence','review','worker','schedule','tick','hypothesis','critique','lesson','research_policy','ai_policy','research_reserved','research_finished','collected_evidence','ai_reserved','ai_finished')),
  actor TEXT NOT NULL,
  payload TEXT NOT NULL CHECK(json_valid(payload) AND length(payload)<=8192),
  previous_hash TEXT NOT NULL CHECK(length(previous_hash)=64),
