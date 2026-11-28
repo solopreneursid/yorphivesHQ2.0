@@ -1,0 +1,23 @@
+[Unit]
+Description=YorphivesHQ2.0 independent local health probe
+[Service]
+Type=oneshot
+User=yorphq
+Group=yorphq
+WorkingDirectory=/opt/yorphives-hq
+ExecStart=/usr/bin/python3 -m hq.watchdog --db /var/lib/yorphives-hq/hq.sqlite3
+UMask=0077
+TimeoutStartSec=30
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_UNIX
+CapabilityBoundingSet=
+MemoryMax=96M
+CPUQuota=25%
+TasksMax=8
+LimitNOFILE=128
+LimitCORE=0
