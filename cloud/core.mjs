@@ -1,9 +1,9 @@
 // Portable, provider-neutral journal and record-only intelligence domain.
 import {SOURCES} from "./catalog.mjs";
-export const RELEASE="0.17.0";
-export const MAX_EVENTS=2048;
+export const RELEASE="0.18.0";
+export const MAX_EVENTS=16384;
 export const ZERO="0".repeat(64);
-export const POLICY=Object.freeze({project:"yorphivesHQ2.0",format:"cloud-journal-v2",autonomy:2,external_budget_paise:0,external_execution:false,managed_inference:"public_only_explicit_opt_in"});
+export const POLICY=Object.freeze({project:"yorphivesHQ2.0",format:"cloud-journal-v3",autonomy:2,external_budget_paise:0,external_execution:false,managed_inference:"public_only_explicit_opt_in"});
 const encoder=new TextEncoder();
 export class DomainError extends Error {}
 export class Conflict extends DomainError {}
@@ -82,7 +82,7 @@ export class Journal {
    if(!e||!["evidence","collected_evidence"].includes(e.kind))throw new DomainError("unknown evidence");
    if(kind==="hypothesis"){
     const review=await this.storage.latestFor("review","evidence_id",e.event_id);
-    if(!review||JSON.parse(review.payload).verdict!=="accepted")throw new DomainError("reviewed evidence required");
+    if(!await acceptedReview(this.storage,review))throw new DomainError("reviewed evidence required");
     payload={...payload,review_id:review.event_id};
    }
   }
@@ -101,16 +101,19 @@ export class Journal {
   if(await this.storage.byKey(key))return {state:"duplicate"};
   const head=await this.storage.head(),policy=await this.storage.latest("schedule");
   if(!head||!policy||!JSON.parse(policy.payload).enabled)return {state:"disabled"};
-  const rows=await this.storage.recentEvidence(16);
+  const prior=await this.storage.latest("tick");
+  let cursor=prior?JSON.parse(prior.payload).next_cursor??0:0;
+  let rows=await this.storage.evidenceAfter(cursor,16);
+  if(!rows.length&&cursor)rows=await this.storage.evidenceAfter(0,16);
   const actions=[];
   for(const e of rows){
    const r=await this.storage.latestFor("review","evidence_id",e.event_id);
-   if(!r)actions.push({kind:"review_evidence",record_id:e.event_id});
+   if(!r||(JSON.parse(r.payload).reviewer_id&&!await reviewerActive(this.storage,JSON.parse(r.payload).reviewer_id)))actions.push({kind:"review_evidence",record_id:e.event_id});
    else if(JSON.parse(r.payload).verdict==="accepted")actions.push({kind:"consider_hypothesis",record_id:e.event_id,review_id:r.event_id});
   }
   const workers=await this.storage.workers();
   const assigned=workers.length?workers[Math.floor(slot/3600000)%workers.length].event_id:null;
-  const payload={slot,policy_id:policy.event_id,worker_id:assigned,actions,mode:"deterministic_triage",authorization:"none",external_spend_paise:0};
+  const payload={slot,next_cursor:rows.at(-1)?.seq??0,policy_id:policy.event_id,worker_id:assigned,actions,mode:"deterministic_triage",authorization:"none",external_spend_paise:0};
   await this.record("tick",payload,key,"scheduler",head.hash);
   return {state:"recorded",actions:actions.length,worker_id:assigned};
  }
@@ -126,4 +129,14 @@ export class Journal {
   const proof=await verify(rows,previous?.hash??ZERO,after+1);
   return {format:POLICY.format,after,previous_hash:previous?.hash??ZERO,rows,proof,next_cursor:rows.length?proof.events:after,more:rows.length===limit};
  }
+}
+
+export async function reviewerActive(storage,id){
+ const r=await storage.byId(id);
+ return !!(r?.kind==="reviewer_enrolled"&&!await storage.latestFor("reviewer_revoked","reviewer_id",id));
+}
+export async function acceptedReview(storage,row){
+ if(!row||row.kind!=="review")return false;
+ const p=JSON.parse(row.payload);
+ return p.verdict==="accepted"&&(!p.reviewer_id||await reviewerActive(storage,p.reviewer_id));
 }
