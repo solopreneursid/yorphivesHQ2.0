@@ -1,0 +1,51 @@
+name: Verify and deploy HQ2 preview
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'preview/worker.js'
+      - 'preview/deploy.py'
+      - '.github/workflows/preview.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: hq2-preview
+  cancel-in-progress: false
+jobs:
+  preview:
+    if: ${{ github.ref == 'refs/heads/main' && vars.HQ2_PREVIEW_AUTODEPLOY == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Fetch exact commit
+        env:
+          READ_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git init .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          AUTH=$(printf 'x-access-token:%s' "$READ_TOKEN" | base64 -w0)
+          GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.extraHeader GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $AUTH" git fetch --depth=1 origin "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Verify source and run local regression suite
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m unittest discover -s tests -q
+          release=$(python3 -c 'from hq import __version__; print(__version__)')
+          digest=$(sha256sum preview/worker.js | cut -d ' ' -f 1)
+          python3 preview/deploy.py --release "$release" --sha256 "$digest"
+      - name: Deploy preview and verify public HTTP response
+        env:
+          HQ2_CF_ACCOUNT_ID: ${{ vars.HQ2_CF_ACCOUNT_ID }}
+          HQ2_CF_SUBDOMAIN: ${{ vars.HQ2_CF_SUBDOMAIN }}
+          HQ2_CF_PREVIEW_TOKEN: ${{ secrets.HQ2_CF_PREVIEW_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          release=$(python3 -c 'from hq import __version__; print(__version__)')
+          digest=$(sha256sum preview/worker.js | cut -d ' ' -f 1)
+          python3 preview/deploy.py --release "$release" --sha256 "$digest" --apply
