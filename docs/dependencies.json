@@ -1,0 +1,42 @@
+{
+  "format_version": 1,
+  "project": "yorphivesHQ2.0",
+  "release": "0.6.0",
+  "external_spending_budget_inr_paise": 0,
+  "mandatory_hosted_services": [],
+  "third_party_python_packages": [],
+  "local_foundations": [
+    {
+      "name": "CPython",
+      "minimum_version": "3.12",
+      "ownership": "external open-source foundation",
+      "role": "runtime and standard library",
+      "replacement_boundary": "Python module interfaces and exported JSON"
+    },
+    {
+      "name": "SQLite",
+      "ownership": "external public-domain foundation",
+      "role": "transactional local storage via Python standard library",
+      "replacement_boundary": "Store interface and JSON event export"
+    },
+    {
+      "name": "Host operating system and hardware",
+      "ownership": "owner-controlled deployment prerequisite",
+      "role": "process, filesystem and compute",
+      "replacement_boundary": "portable Python runtime and local data files"
+    }
+  ],
+  "local_model_runtime": "optional owner-provided static runner; requires Linux Bubblewrap/prlimit and bounded cgroup v2",
+  "model_weights": [],
+  "hardware_cost_metering": "scheduler CPU/wall/file size; inference CPU reservations and wall time; research body-byte reservations; energy unmeasured",
+  "worker_authentication": "CPython standard library secrets, hashlib and hmac; no external provider",
+  "optional_host_components": [
+    "systemd scheduler supervision",
+    "Bubblewrap",
+    "util-linux prlimit"
+  ],
+  "owner_authentication": "OS-private directory plus SHA-256 high entropy CLI credential; rotation and one-time recovery credential",
+  "research": "standard-library HTTPS; owner enrolled exact public host URL, no redirects, direct TLS with DNS pinning, public IPv4 only; manual collection",
+  "reviewer_authentication": "scoped high entropy credentials; local CLI or existing Unix socket; no provider",
+  "model_qualification": "three fixed exact-match local fixtures using existing inference budgets; not a quality benchmark"
+}
