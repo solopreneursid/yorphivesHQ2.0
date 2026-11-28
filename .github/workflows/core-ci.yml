@@ -4,12 +4,14 @@ on:
     branches: [main]
     paths:
       - 'hq/**'
+      - 'cloud/**'
       - 'tests/**'
       - '.github/workflows/core-ci.yml'
   pull_request:
     branches: [main]
     paths:
       - 'hq/**'
+      - 'cloud/**'
       - 'tests/**'
       - '.github/workflows/core-ci.yml'
   workflow_dispatch:
@@ -37,3 +39,5 @@ jobs:
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
       - name: Run full regression suite
         run: python3 -m unittest discover -s tests -v
+      - name: Verify cloud runtime with real SQLite
+        run: node --experimental-sqlite --test cloud/test/*.test.mjs
