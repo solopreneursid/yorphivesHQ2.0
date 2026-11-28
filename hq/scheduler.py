@@ -37,13 +37,15 @@ class Scheduler:
             self.store.verify()
             return list(self._state().values())
 
-    def add(self, actor, name, kind, interval, *, priority=0):
+    def add(self, actor, name, kind, interval, *, priority=0, assign_worker=False):
         actor = required(actor, 'actor', 128)
         name = required(name, 'schedule name', 128)
         bounded_int(interval, 'interval seconds', MIN_INTERVAL, MAX_INTERVAL)
         bounded_int(priority, 'priority', 0, 9)
         if kind not in HANDLERS or not decision(HANDLERS[kind][0], 0)[0]:
             raise DomainError('schedule handler not permitted')
+        if type(assign_worker) is not bool or (assign_worker and (kind != 'intelligence_review' or priority > 3)):
+            raise DomainError('workforce routing requires intelligence_review and priority <= 3')
         with self.store.transaction():
             self.store.verify()
             active = [s for s in self._state().values() if s['active']]
@@ -53,7 +55,7 @@ class Scheduler:
                 raise DomainError('active schedule limit reached')
             return self.store.append('schedule_created', actor, {
                 'name': name, 'kind': kind, 'interval': interval, 'priority': priority,
-                'next_due': now_seconds(), 'cost_paise': 0})
+                'next_due': now_seconds(), 'cost_paise': 0, 'assign_worker': assign_worker})
 
     def pause(self, actor, schedule_id):
         actor = required(actor, 'actor', 128)
@@ -92,7 +94,15 @@ class Scheduler:
                 spec = {'kind': s['kind'], 'key': key, 'priority': s['priority'],
                         'delay': 0, 'cost_paise': 0, 'requested_by': 'yorpflow',
                         'due_at': now, 'schedule_id': sid}
+                if s.get('assign_worker'):
+                    from .coordination import select_worker
+                    worker = select_worker(self.store, s['kind'], jobs, s['priority'])
+                    if worker is None:
+                        continue  # no eligible capacity; leave schedule due
+                    spec.update(worker_id=worker['worker_id'], worker_version=worker['version'],
+                                submitted_at=now, assignment='owner_authorized_schedule')
                 task_id = self.store.append('task_queued', 'yorpflow', spec)
+                jobs[task_id] = {**spec, 'task_id':task_id, 'state':'pending', 'attempts':0}
                 self.store.append('schedule_dispatched', 'yorpflow', {
                     'schedule_id': sid, 'task_id': task_id,
                     'next_due': s['next_due'] + steps * s['interval'],

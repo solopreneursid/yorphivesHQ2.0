@@ -16,6 +16,7 @@ from .finance import Finance
 from .discovery import Discovery
 from .lab import Lab
 from .sentinel import health, evolution
+from .coordination import plan as coordination_plan
 import getpass
 from pathlib import Path
 from .broker import serve as serve_broker
@@ -47,6 +48,7 @@ def main(argv=None):
     p.add_argument('--kind', required=True, choices=sorted(HANDLERS))
     p.add_argument('--interval', required=True, type=int)
     p.add_argument('--priority', type=int, default=0)
+    p.add_argument('--assign-worker', action='store_true')
     p = cmds.add_parser('schedule-pause')
     p.add_argument('--actor', required=True)
     p.add_argument('--schedule-id', required=True)
@@ -108,7 +110,7 @@ def main(argv=None):
     p = cmds.add_parser('finance-project'); p.add_argument('--opportunity-id',required=True); p.add_argument('--title',required=True); p.add_argument('--months',type=int,required=True); p.add_argument('--input',required=True); p.add_argument('--supersedes')
     cmds.add_parser('finance-list')
     p = cmds.add_parser('console-run'); p.add_argument('--port',type=int,default=8765)
-    for name in ('research-plan','lab-list','health','evolution-review','research-tick','research-auto-enable','research-auto-disable'):
+    for name in ('research-plan','lab-list','health','evolution-review','research-tick','research-auto-enable','research-auto-disable','coordination-plan'):
         cmds.add_parser(name)
     p=cmds.add_parser('research-cycle'); p.add_argument('--limit',type=int,default=2)
     p=cmds.add_parser('lab-plan')
@@ -134,6 +136,7 @@ def main(argv=None):
                 except (ValueError,UnicodeError,RecursionError) as exc: raise DomainError('invalid financial JSON') from exc
                 result={'projection_id':Finance(store).create(a.opportunity_id,a.title,a.months,scenarios,a.supersedes)}
             elif a.command == 'research-plan': result=Discovery(store).plan()
+            elif a.command == 'coordination-plan': result=coordination_plan(store)
             elif a.command == 'research-cycle': result=Discovery(store).cycle(a.limit)
             elif a.command == 'research-tick': result=Discovery(store).cycle(2,automatic=True)
             elif a.command in ('research-auto-enable','research-auto-disable'): result=Research(store).set_automation(a.command=='research-auto-enable')
@@ -178,7 +181,7 @@ def main(argv=None):
             elif a.command == 'task-enqueue': result = Flow(store).enqueue(a.actor, a.kind, a.key, priority=a.priority, delay=a.delay, cost_paise=a.cost_paise)
             elif a.command == 'task-list': result = Flow(store).list()
             elif a.command == 'task-run': result = Flow(store).run(a.limit)
-            elif a.command == 'schedule-add': result = {'schedule_id': Scheduler(store).add(a.actor, a.name, a.kind, a.interval, priority=a.priority)}
+            elif a.command == 'schedule-add': result = {'schedule_id': Scheduler(store).add(a.actor, a.name, a.kind, a.interval, priority=a.priority, assign_worker=a.assign_worker)}
             elif a.command == 'schedule-pause': result = {'event_id': Scheduler(store).pause(a.actor, a.schedule_id)}
             elif a.command == 'schedule-list': result = Scheduler(store).list()
             elif a.command == 'scheduler-tick': result = Scheduler(store).cycle(batch=a.batch, storage_limit=a.storage_limit)

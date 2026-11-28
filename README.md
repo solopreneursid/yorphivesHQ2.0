@@ -128,3 +128,17 @@ YorpFinance calculates bounded INR cash-flow scenarios for strategic opportuniti
 All owner commands require the existing owner credential. `research-plan` lists due sources, freshness and unverified link candidates; `research-cycle --limit 2` selects due enrolled sources. `research-auto-enable` explicitly authorizes periodic bounded collection of exact owner-enrolled sources; `research-auto-disable` revokes it. `research-tick` is a trusted local OS service entry point; it does nothing while disabled. See `deploy/yorphives-research.service` and `.timer` for optional systemd units using the existing dedicated `yorphq` account. Install only after verifying the actual host, credentials, network policy and source permissions. The timer is not installed by the source package. No private evidence belongs in GitHub or the public Cloudflare preview.
 
 `lab-plan --opportunity-id ID --hypothesis TEXT --metric TEXT --unit TEXT --direction at_least --threshold 10 --protocol TEXT` registers an experiment; `lab-result --experiment-id ID --observed 12 --evidence-id ID --limitations TEXT` records an owner-reported result with authenticated accepted evidence registered after the plan. `lab-list` shows reassessment status. `health` checks local journal, SQLite, storage and job health; `evolution-review` gives advisory restructuring candidates only. `console-run` exposes these records only via the existing authenticated loopback interface. For remote access, use an existing trusted SSH tunnel to loopback rather than publicly exposing the HTTP server.
+
+## v0.10.0 — Local intelligence coordination
+
+`python -m hq coordination-plan` returns a read-only, bounded action plan for evidence reviews, strategic gaps, financial projections and experiments. It uses actual local records and does not infer semantic market opportunities or corroboration. The authenticated local console includes this plan.
+
+To opt in to a recurring review allocated to an eligible configured worker (owner credential required by each administrative command):
+
+```sh
+python -m hq worker-add --actor owner --name intelligence-review --role 'Local evidence triage' --capability intelligence_review
+python -m hq schedule-add --actor owner --name intelligence-cycle --kind intelligence_review --interval 3600 --assign-worker
+python -m hq scheduler-tick
+```
+
+Keep the worker credential private. Existing workers may be revised to include the new capability; revision revokes old credentials. Without `--assign-worker`, an explicitly created schedule runs under the trusted local scheduler. Routed tasks respect current worker capabilities, generation, pending limits and rolling daily submission quotas; the scheduler waits when no eligible worker has capacity. Pausing a routed schedule prevents pending execution. This does not grant workers network, inference, spending, or arbitrary-code permissions. No schedule is enabled by default.

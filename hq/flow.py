@@ -23,9 +23,15 @@ def _memory_summary(store):
                                           for e in p['evidence_ids'])]}
 
 
+def _intelligence_review(store):
+    from .coordination import review_in_transaction
+    return review_in_transaction(store)
+
+
 # Static trusted registry, not configurable from task payloads. No I/O handlers.
 HANDLERS = {'integrity_check': ('observe', _integrity),
-            'memory_summary': ('analyze', _memory_summary)}
+            'memory_summary': ('analyze', _memory_summary),
+            'intelligence_review': ('analyze', _intelligence_review)}
 
 
 def now_seconds():
@@ -114,6 +120,11 @@ class Flow:
             allowed, reason = decision(handler[0] if handler else 'unknown', job['cost_paise'])
             # Recheck worker generation and capability at dispatch, not just submission.
             from .agents import job_authorized
+            if job.get('assignment') == 'owner_authorized_schedule':
+                from .scheduler import Scheduler
+                schedule = Scheduler(self.store)._state().get(job.get('schedule_id'))
+                if not schedule or not schedule['active'] or not schedule.get('assign_worker'):
+                    allowed, reason = False, 'schedule authority expired'
             if not job_authorized(self.store, job):
                 allowed, reason = False, 'worker authority expired'
             if not allowed:

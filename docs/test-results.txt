@@ -19,6 +19,18 @@ test_auth_and_live_counts (test_console.ConsoleTests.test_auth_and_live_counts) 
 test_host_origin_and_write_block (test_console.ConsoleTests.test_host_origin_and_write_block) ... ok
 test_html_escape (test_console.ConsoleTests.test_html_escape) ... ok
 test_rotated_credential (test_console.ConsoleTests.test_rotated_credential) ... ok
+test_assignment_and_execution (test_coordination.CoordinationTests.test_assignment_and_execution) ... ok
+test_bounded_plan (test_coordination.CoordinationTests.test_bounded_plan) ... ok
+test_capacity_balances_and_caps (test_coordination.CoordinationTests.test_capacity_balances_and_caps) ... ok
+test_daily_quota (test_coordination.CoordinationTests.test_daily_quota) ... ok
+test_empty_plan_readonly (test_coordination.CoordinationTests.test_empty_plan_readonly) ... ok
+test_evidence_review_revocation (test_coordination.CoordinationTests.test_evidence_review_revocation) ... ok
+test_gated_opportunity (test_coordination.CoordinationTests.test_gated_opportunity) ... ok
+test_invalid_routing (test_coordination.CoordinationTests.test_invalid_routing) ... ok
+test_no_eligible_worker_does_not_dispatch (test_coordination.CoordinationTests.test_no_eligible_worker_does_not_dispatch) ... ok
+test_ordinary_schedule_does_not_assign (test_coordination.CoordinationTests.test_ordinary_schedule_does_not_assign) ... ok
+test_revoked_schedule_stops_execution (test_coordination.CoordinationTests.test_revoked_schedule_stops_execution) ... ok
+test_worker_revocation_stops_execution (test_coordination.CoordinationTests.test_worker_revocation_stops_execution) ... ok
 test_append_only_and_tamper_detection (test_core.CoreTests.test_append_only_and_tamper_detection) ... ok
 test_backup_restore_export (test_core.CoreTests.test_backup_restore_export) ... ok
 test_foreign_database_not_initialized (test_core.CoreTests.test_foreign_database_not_initialized) ... ok
@@ -102,6 +114,6 @@ test_revoked_critic_invalidates (test_strategy.StrategyTests.test_revoked_critic
 test_revoked_evidence_reviewer (test_strategy.StrategyTests.test_revoked_evidence_reviewer) ... ok
 
 ----------------------------------------------------------------------
-Ran 102 tests in 2.736s
+Ran 114 tests in 3.860s
 
 OK
