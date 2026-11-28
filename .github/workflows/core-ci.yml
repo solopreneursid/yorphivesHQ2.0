@@ -1,0 +1,33 @@
+name: HQ2 core regression
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'hq/**'
+      - 'tests/**'
+      - '.github/workflows/core-ci.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: hq2-core-regression
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Fetch pinned commit
+        env:
+          READ_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git init .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          AUTH=$(printf 'x-access-token:%s' "$READ_TOKEN" | base64 -w0)
+          GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.extraHeader GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $AUTH" git fetch --depth=1 origin "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Run full regression suite
+        run: python3 -m unittest discover -s tests -v
