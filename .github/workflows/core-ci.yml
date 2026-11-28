@@ -6,11 +6,17 @@ on:
       - 'hq/**'
       - 'tests/**'
       - '.github/workflows/core-ci.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'hq/**'
+      - 'tests/**'
+      - '.github/workflows/core-ci.yml'
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: hq2-core-regression
+  group: hq2-core-regression-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   test:
