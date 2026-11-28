@@ -142,3 +142,7 @@ python -m hq scheduler-tick
 ```
 
 Keep the worker credential private. Existing workers may be revised to include the new capability; revision revokes old credentials. Without `--assign-worker`, an explicitly created schedule runs under the trusted local scheduler. Routed tasks respect current worker capabilities, generation, pending limits and rolling daily submission quotas; the scheduler waits when no eligible worker has capacity. Pausing a routed schedule prevents pending execution. This does not grant workers network, inference, spending, or arbitrary-code permissions. No schedule is enabled by default.
+
+## v0.11.0 — Controlled evolution, corroboration, archives and cash records
+
+The authenticated CLI now supports `update-propose`, `update-report`, `update-critique`, `update-decide`, `update-followup`, `update-list`, `claim-register`, `claim-attest`, `claim-list`, `archive-create`, `archive-verify`, `cash-record`, and `cash-list`. Use `python3 -m hq <command> --help` for exact arguments. Candidate evidence must identify its hash in the source as `update:<sha256>:<check>` (or `:outcome` for a follow-up); cash evidence must use `cash:<transaction-reference>`. Candidate artifacts are read and fingerprinted, never executed. Validation is operator/reviewer attestation and does not grant release or spending authority. The local console shows actual private records; the cloud preview remains a static release snapshot. See [release notes](docs/release-0.11.0.md) and [host readiness](docs/host-readiness.md).

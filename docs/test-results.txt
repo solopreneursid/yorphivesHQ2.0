@@ -1,3 +1,7 @@
+test_cash_and_revocation (test_accounting.AccountingTests.test_cash_and_revocation) ... ok
+test_duplicate (test_accounting.AccountingTests.test_duplicate) ... ok
+test_reversal (test_accounting.AccountingTests.test_reversal) ... ok
+test_unreviewed_and_wrong_binding (test_accounting.AccountingTests.test_unreviewed_and_wrong_binding) ... ok
 test_auth_and_persistence (test_agents.WorkforceTests.test_auth_and_persistence) ... ok
 test_concurrent_duplicate (test_agents.WorkforceTests.test_concurrent_duplicate) ... ok
 test_daily_limit_survives_rotation (test_agents.WorkforceTests.test_daily_limit_survives_rotation) ... ok
@@ -9,6 +13,11 @@ test_pending_limit_and_namespace (test_agents.WorkforceTests.test_pending_limit_
 test_registry_limits (test_agents.WorkforceTests.test_registry_limits) ... ok
 test_scheduler_integration_and_backup (test_agents.WorkforceTests.test_scheduler_integration_and_backup) ... ok
 test_suspension_and_reactivation (test_agents.WorkforceTests.test_suspension_and_reactivation) ... ok
+test_anchor_mismatch (test_archive.ArchiveTests.test_anchor_mismatch) ... ok
+test_cli_restore_without_live_database (test_archive.ArchiveTests.test_cli_restore_without_live_database) ... ok
+test_modified_backup (test_archive.ArchiveTests.test_modified_backup) ... ok
+test_no_overwrite (test_archive.ArchiveTests.test_no_overwrite) ... ok
+test_restore_drill (test_archive.ArchiveTests.test_restore_drill) ... ok
 test_deterministic_not_model (test_benchmark.BenchmarkTests.test_deterministic_not_model) ... ok
 test_exact_fixture_results_and_cached_latency (test_benchmark.BenchmarkTests.test_exact_fixture_results_and_cached_latency) ... ok
 test_missing_sandbox_records_no_success (test_benchmark.BenchmarkTests.test_missing_sandbox_records_no_success) ... ok
@@ -40,6 +49,21 @@ test_invalid_data_atomic (test_core.CoreTests.test_invalid_data_atomic) ... ok
 test_missing_database_fails_closed (test_core.CoreTests.test_missing_database_fails_closed) ... ok
 test_reopen_and_idempotent_init (test_core.CoreTests.test_reopen_and_idempotent_init) ... ok
 test_review_and_recommendation (test_core.CoreTests.test_review_and_recommendation) ... ok
+test_conflict (test_corroboration.CorroborationTests.test_conflict) ... ok
+test_distinct_sources (test_corroboration.CorroborationTests.test_distinct_sources) ... ok
+test_duplicate_body (test_corroboration.CorroborationTests.test_duplicate_body) ... ok
+test_operator_evidence_denied (test_corroboration.CorroborationTests.test_operator_evidence_denied) ... ok
+test_changed_artifact (test_evolution.EvolutionTests.test_changed_artifact) ... ok
+test_critic_revocation_after_decision (test_evolution.EvolutionTests.test_critic_revocation_after_decision) ... ok
+test_duplicate (test_evolution.EvolutionTests.test_duplicate) ... ok
+test_lifecycle (test_evolution.EvolutionTests.test_lifecycle) ... ok
+test_missing_report (test_evolution.EvolutionTests.test_missing_report) ... ok
+test_old_evidence (test_evolution.EvolutionTests.test_old_evidence) ... ok
+test_outcome_review_changes (test_evolution.EvolutionTests.test_outcome_review_changes) ... ok
+test_regression (test_evolution.EvolutionTests.test_regression) ... ok
+test_revocation (test_evolution.EvolutionTests.test_revocation) ... ok
+test_separate_critic (test_evolution.EvolutionTests.test_separate_critic) ... ok
+test_symlink_and_fifo (test_evolution.EvolutionTests.test_symlink_and_fifo) ... ok
 test_immediate_gap_and_recovery (test_finance.CalculationTests.test_immediate_gap_and_recovery) ... ok
 test_input_validation (test_finance.CalculationTests.test_input_validation) ... ok
 test_loss_and_zero_margin (test_finance.CalculationTests.test_loss_and_zero_margin) ... ok
@@ -114,6 +138,6 @@ test_revoked_critic_invalidates (test_strategy.StrategyTests.test_revoked_critic
 test_revoked_evidence_reviewer (test_strategy.StrategyTests.test_revoked_evidence_reviewer) ... ok
 
 ----------------------------------------------------------------------
-Ran 114 tests in 3.860s
+Ran 138 tests in 2.121s
 
 OK

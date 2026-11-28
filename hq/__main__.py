@@ -16,6 +16,10 @@ from .finance import Finance
 from .discovery import Discovery
 from .lab import Lab
 from .sentinel import health, evolution
+from .evolution import Evolution, CHECKS
+from .corroboration import Corroboration
+from .archive import archive, verify_archive
+from .accounting import Accounting
 from .coordination import plan as coordination_plan
 import getpass
 from pathlib import Path
@@ -118,14 +122,55 @@ def main(argv=None):
         p.add_argument('--'+field,required=True)
     p.add_argument('--direction',choices=['at_least','at_most'],required=True); p.add_argument('--threshold',type=int,required=True)
     p=cmds.add_parser('lab-result'); p.add_argument('--experiment-id',required=True); p.add_argument('--observed',type=int,required=True); p.add_argument('--evidence-id',required=True); p.add_argument('--limitations',required=True)
+    cmds.add_parser('update-list')
+    p=cmds.add_parser('update-propose')
+    for field in ('component','rationale','license','origin','baseline','candidate'): p.add_argument('--'+field,required=True)
+    p=cmds.add_parser('update-report')
+    for field in ('candidate-id','baseline','candidate',*CHECKS): p.add_argument('--'+field,required=True)
+    for field in ('baseline-cpu-ms','candidate-cpu-ms','baseline-peak-kib','candidate-peak-kib'): p.add_argument('--'+field,required=True,type=int)
+    p=cmds.add_parser('update-critique'); p.add_argument('--candidate-id',required=True); p.add_argument('--reviewer-id',required=True); p.add_argument('--verdict',choices=['advance','reject'],required=True); p.add_argument('--rationale',required=True)
+    p=cmds.add_parser('update-decide')
+    for field in ('candidate-id','baseline','candidate','rationale'): p.add_argument('--'+field,required=True)
+    p.add_argument('--verdict',choices=['recommend_manual_release','reject'],required=True)
+    p=cmds.add_parser('update-followup')
+    for field in ('candidate-id','evidence-id','lesson'): p.add_argument('--'+field,required=True)
+    p.add_argument('--outcome',choices=['observed_success','observed_regression','observed_rollback'],required=True)
+    cmds.add_parser('claim-list')
+    p=cmds.add_parser('claim-register'); p.add_argument('--statement',required=True)
+    p=cmds.add_parser('claim-attest')
+    for field in ('claim-id','evidence-id','reviewer-id','publisher','rationale'): p.add_argument('--'+field,required=True)
+    p.add_argument('--stance',choices=['supports','contradicts','unclear'],required=True)
+    cmds.add_parser('archive-create').add_argument('directory')
+    p=cmds.add_parser('archive-verify'); p.add_argument('directory'); p.add_argument('--expected-head')
+    cmds.add_parser('cash-list')
+    p=cmds.add_parser('cash-record')
+    for field in ('reference','day','evidence-id','description'): p.add_argument('--'+field,required=True)
+    p.add_argument('--direction',choices=['inflow','outflow'],required=True); p.add_argument('--paise',type=int,required=True); p.add_argument('--reverses')
     a = parser.parse_args(argv)
     try:
+        # Archive verification is OS-owner-only and independent of the live DB;
+        # a broken or missing live journal must not block a restore drill.
+        if a.command == 'archive-verify':
+            print(json.dumps(verify_archive(a.directory,a.expected_head),indent=2,ensure_ascii=False))
+            return 0
         fresh_init = a.command == 'init' and not Path(a.db).exists()
         private_database(a.db, creating=a.command == 'init')
         with Store(a.db, create=a.command == 'init') as store:
-            if a.command not in ('owner-enroll', 'owner-rotate', 'owner-recovery-enroll', 'owner-recover', 'review-authenticated', 'strategy-critique') and not fresh_init:
+            if a.command not in ('owner-enroll', 'owner-rotate', 'owner-recovery-enroll', 'owner-recover', 'review-authenticated', 'strategy-critique', 'update-critique', 'claim-attest') and not fresh_init:
                 owner_gate(store, a.command)
-            if a.command == 'strategy-propose':
+            if a.command == 'cash-list': result=Accounting(store).list()
+            elif a.command == 'cash-record': result={'entry_id':Accounting(store).record(a.reference,a.day,a.direction,a.paise,a.evidence_id,a.description,a.reverses)}
+            elif a.command == 'archive-create': result=archive(store,a.directory)
+            elif a.command == 'claim-list': result=Corroboration(store).list()
+            elif a.command == 'claim-register': result={'claim_id':Corroboration(store).register(a.statement)}
+            elif a.command == 'claim-attest': result={'event_id':Corroboration(store).attest(a.claim_id,a.evidence_id,a.reviewer_id,read_credential('Reviewer credential'),a.stance,a.publisher,a.rationale)}
+            elif a.command == 'update-list': result=Evolution(store).list()
+            elif a.command == 'update-propose': result={'candidate_id':Evolution(store).propose(a.component,a.rationale,a.license,a.origin,a.baseline,a.candidate)}
+            elif a.command == 'update-report': result={'event_id':Evolution(store).report(a.candidate_id,a.baseline,a.candidate,{k:getattr(a,k) for k in CHECKS},a.baseline_cpu_ms,a.candidate_cpu_ms,a.baseline_peak_kib,a.candidate_peak_kib)}
+            elif a.command == 'update-critique': result={'event_id':Evolution(store).critique(a.candidate_id,a.reviewer_id,read_credential('Reviewer credential'),a.verdict,a.rationale)}
+            elif a.command == 'update-decide': result={'event_id':Evolution(store).decide(a.candidate_id,a.baseline,a.candidate,a.verdict,a.rationale)}
+            elif a.command == 'update-followup': result={'event_id':Evolution(store).followup(a.candidate_id,a.outcome,a.evidence_id,a.lesson)}
+            elif a.command == 'strategy-propose':
                 result = {'opportunity_id': Strategy(store).propose(title=a.title,customer=a.customer,problem=a.problem,approach=a.approach,counterargument=a.counterargument,validation=a.validation,dimensions={d:getattr(a,d) for d in DIMENSIONS},supersedes=a.supersedes)}
             elif a.command == 'strategy-critique': result = {'event_id': Strategy(store).critique(a.reviewer_id,read_credential('Reviewer credential'),a.opportunity_id,a.verdict,a.rationale)}
             elif a.command == 'strategy-list': result = Strategy(store).list()
