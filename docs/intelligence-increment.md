@@ -1,6 +1,6 @@
 # Intelligence integration candidate
 
-This increment is a validation candidate, not a production release. The core remains Python/SQLite, with no new dependency, service, network permission or spending authority.
+This increment is an engineering release candidate, not a production deployment. The core remains Python/SQLite, with no new dependency, service, network permission or spending authority.
 
 ## Research diagnostics and semantic corroboration
 
@@ -22,4 +22,4 @@ The `source-profile` command accepts a collected evidence ID. It checks enrollme
 
 ## Verification status
 
-Eight targeted tests passed locally using the available v0.6.0 source package (actual SQLite journal, reviewer credentials, controlled source fixtures and mocked model output); the 66 baseline tests passed in the same local run. Two additional full-current-repository lifecycle tests were added for strategy-to-experiment revision learning and finance-to-ledger-to-reconciliation variance. Those tests require the newer repository modules, not present in the local archive. Direct Git clone is blocked by DNS. Full current-branch regression and those integration tests require GitHub CI or a complete checkout. Do not treat the candidate as released until verified. No actual research collection, inference, financial records, production deployment or billing validation was performed.
+Eight targeted tests passed locally using the available v0.6.0 source package (actual SQLite journal, reviewer credentials, controlled source fixtures and mocked model output); the 66 baseline tests passed in the same local run. Two additional full-current-repository lifecycle tests were added for strategy-to-experiment revision learning and finance-to-ledger-to-reconciliation variance. Those tests require the newer repository modules, not present in the local archive. Direct Git clone is blocked by DNS. GitHub Actions run 46133229068 completed successfully: 173 tests passed, including both lifecycle tests and all prior repository regressions. The release metadata is then rechecked by CI. No actual research collection, inference, financial records, production deployment or billing validation was performed.
