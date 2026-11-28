@@ -1,0 +1,124 @@
+// Portable, provider-neutral journal and record-only intelligence domain.
+export const RELEASE="0.16.0";
+export const MAX_EVENTS=2048;
+export const ZERO="0".repeat(64);
+export const POLICY=Object.freeze({project:"yorphivesHQ2.0",format:"cloud-journal-v1",autonomy:2,external_budget_paise:0,external_execution:false,managed_inference:false});
+const encoder=new TextEncoder();
+export class DomainError extends Error {}
+export class Conflict extends DomainError {}
+export function canonical(value){
+ if(value===null||typeof value==="boolean"||typeof value==="string")return JSON.stringify(value);
+ if(typeof value==="number"&&Number.isSafeInteger(value))return JSON.stringify(value);
+ if(Array.isArray(value))return "["+value.map(canonical).join(",")+"]";
+ if(value&&typeof value==="object"&&Object.getPrototypeOf(value)===Object.prototype)return "{"+Object.keys(value).sort().map(k=>JSON.stringify(k)+":"+canonical(value[k])).join(",")+"}";
+ throw new DomainError("invalid canonical value");
+}
+export async function sha(value){return [...new Uint8Array(await crypto.subtle.digest("SHA-256",encoder.encode(value)))].map(x=>x.toString(16).padStart(2,"0")).join("");}
+export function str(v,max=1000){if(typeof v!=="string"||!v.trim()||v.length>max)throw new DomainError("invalid text");return v.trim();}
+export function exact(o,keys){if(!o||typeof o!=="object"||Array.isArray(o)||Object.keys(o).sort().join("|")!==[...keys].sort().join("|"))throw new DomainError("invalid fields");return o;}
+export function ref(v){if(typeof v!=="string"||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(v))throw new DomainError("invalid record ID");return v;}
+export function command(kind,p){
+ switch(kind){
+ case "evidence":exact(p,["source","observation"]);return {source:str(p.source,500),observation:str(p.observation,2000),origin:"owner_supplied",verified:false};
+ case "review":exact(p,["evidence_id","verdict","rationale"]);if(!["accepted","rejected"].includes(p.verdict))throw new DomainError("invalid verdict");return {evidence_id:ref(p.evidence_id),verdict:p.verdict,rationale:str(p.rationale),assurance:"authenticated_owner_attestation",independence_verified:false};
+ case "worker":exact(p,["name","role"]);return {name:str(p.name,80),role:str(p.role,200),capabilities:["intelligence_review"],mode:"deterministic_only"};
+ case "schedule":exact(p,["enabled"]);if(typeof p.enabled!=="boolean")throw new DomainError("invalid switch");return {enabled:p.enabled,interval_seconds:3600,authorization:"owner_opt_in"};
+ case "hypothesis":exact(p,["title","evidence_id","counterargument","validation"]);return {title:str(p.title,160),evidence_id:ref(p.evidence_id),counterargument:str(p.counterargument),validation:str(p.validation),verified:false,authorization:"none"};
+ case "critique":exact(p,["hypothesis_id","verdict","rationale"]);if(!["revise","reject","consider"].includes(p.verdict))throw new DomainError("invalid critique");return {hypothesis_id:ref(p.hypothesis_id),verdict:p.verdict,rationale:str(p.rationale),independence_verified:false,authorization:"none"};
+ case "lesson":exact(p,["hypothesis_id","observation","limitations"]);return {hypothesis_id:ref(p.hypothesis_id),observation:str(p.observation),limitations:str(p.limitations),verified:false};
+ default:throw new DomainError("unsupported command");
+ }
+}
+export async function makeEvent(head,kind,actor,payload,key,now=new Date()){
+ const body={seq:(head?.seq??0)+1,event_id:crypto.randomUUID(),ts:now.toISOString(),kind,actor,payload:canonical(payload),previous_hash:head?.hash??ZERO,idempotency_key:str(key,128)};
+ if(body.seq>MAX_EVENTS||encoder.encode(body.payload).length>8192)throw new DomainError("journal capacity reached");
+ return {...body,hash:await sha(canonical(body))};
+}
+export async function verify(rows,anchor=ZERO,start=1){
+ let prev=anchor,seq=start;
+ for(const row of rows){
+  const {hash,...body}=row;
+  if(body.seq!==seq||body.previous_hash!==prev||hash!==await sha(canonical(body)))throw new DomainError("journal integrity mismatch");
+  const p=JSON.parse(body.payload);
+  if(canonical(p)!==body.payload)throw new DomainError("noncanonical payload");
+  if(seq===1&&(body.kind!=="genesis"||canonical(p)!==canonical(POLICY)))throw new DomainError("wrong genesis");
+  if(seq!==1&&body.kind==="genesis")throw new DomainError("duplicate genesis");
+  prev=hash;seq++;
+ }
+ return {events:seq-1,head_hash:prev};
+}
+// Contract: head(), byKey(key), byId(id), latest(kind), rows(after,limit), append(event) -> boolean.
+export class Journal {
+ constructor(storage){this.storage=storage;}
+ async initialize(){
+  const h=await this.storage.head();
+  if(h)return {created:false,head:h};
+  const row=await makeEvent(null,"genesis","system",POLICY,"genesis");
+  if(!await this.storage.append(row))throw new Conflict("retry initialization");
+  return {created:true,head:row};
+ }
+ async add(kind,raw,key){
+  const payload=command(kind,raw);
+  return this.record(kind,payload,key,"owner");
+ }
+ async record(kind,payload,key,actor,expectedHead=undefined){
+  const head=await this.storage.head();
+  if(!head)throw new DomainError("initialize first");
+  const existing=await this.storage.byKey(key);
+  if(existing){
+   const prior=JSON.parse(existing.payload);
+   if(kind==="hypothesis")delete prior.review_id;
+   if(existing.kind!==kind||existing.actor!==actor||canonical(prior)!==canonical(payload))throw new Conflict("idempotency key reused");
+   return {created:false,event:existing};
+  }
+  if(expectedHead!==undefined&&head.hash!==expectedHead)throw new Conflict("state changed; retry");
+  if(kind==="review"||kind==="hypothesis"){
+   const e=await this.storage.byId(payload.evidence_id);
+   if(!e||e.kind!=="evidence")throw new DomainError("unknown evidence");
+   if(kind==="hypothesis"){
+    const review=await this.storage.latestFor("review","evidence_id",e.event_id);
+    if(!review||JSON.parse(review.payload).verdict!=="accepted")throw new DomainError("reviewed evidence required");
+    payload={...payload,review_id:review.event_id};
+   }
+  }
+  if(kind==="critique"||kind==="lesson"){
+   const h=await this.storage.byId(payload.hypothesis_id);
+   if(!h||h.kind!=="hypothesis")throw new DomainError("unknown hypothesis");
+  }
+  if(kind==="worker"&&await this.storage.count("worker")>=16)throw new DomainError("worker capacity reached");
+  const event=await makeEvent(head,kind,actor,payload,key);
+  if(!await this.storage.append(event))throw new Conflict("concurrent write; retry");
+  return {created:true,event};
+ }
+ async tick(slot){
+  if(!Number.isSafeInteger(slot)||slot<0||slot%3600000!==0)throw new DomainError("invalid hourly slot");
+  const key="tick:"+slot;
+  if(await this.storage.byKey(key))return {state:"duplicate"};
+  const head=await this.storage.head(),policy=await this.storage.latest("schedule");
+  if(!head||!policy||!JSON.parse(policy.payload).enabled)return {state:"disabled"};
+  const rows=await this.storage.recentEvidence(16);
+  const actions=[];
+  for(const e of rows){
+   const r=await this.storage.latestFor("review","evidence_id",e.event_id);
+   if(!r)actions.push({kind:"review_evidence",record_id:e.event_id});
+   else if(JSON.parse(r.payload).verdict==="accepted")actions.push({kind:"consider_hypothesis",record_id:e.event_id,review_id:r.event_id});
+  }
+  const workers=await this.storage.workers();
+  const assigned=workers.length?workers[Math.floor(slot/3600000)%workers.length].event_id:null;
+  const payload={slot,policy_id:policy.event_id,worker_id:assigned,actions,mode:"deterministic_triage",authorization:"none",external_spend_paise:0};
+  await this.record("tick",payload,key,"scheduler",head.hash);
+  return {state:"recorded",actions:actions.length,worker_id:assigned};
+ }
+ async status(){
+  const head=await this.storage.head(),schedule=await this.storage.latest("schedule"),tick=await this.storage.latest("tick");
+  return {release:RELEASE,mode:"cloud_runtime",initialized:!!head,events:head?.seq??0,head_hash:head?.hash??ZERO,schedule_enabled:schedule?JSON.parse(schedule.payload).enabled:false,last_tick:tick?JSON.parse(tick.payload):null,capacity:MAX_EVENTS,policy:POLICY,live_inference:false,full_chain_verified:false};
+ }
+ async exportPage(after,limit){
+  if(!Number.isSafeInteger(after)||after<0||!Number.isSafeInteger(limit)||limit<1||limit>32)throw new DomainError("invalid page");
+  const previous=after?await this.storage.at(after):null;
+  if(after&&!previous)throw new DomainError("invalid cursor");
+  const rows=await this.storage.rows(after,limit);
+  const proof=await verify(rows,previous?.hash??ZERO,after+1);
+  return {format:POLICY.format,after,previous_hash:previous?.hash??ZERO,rows,proof,next_cursor:rows.length?proof.events:after,more:rows.length===limit};
+ }
+}

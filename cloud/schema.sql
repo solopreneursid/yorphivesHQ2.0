@@ -1,0 +1,25 @@
+-- Dedicated HQ2 database only. Do not run against a legacy project.
+CREATE TABLE IF NOT EXISTS hq2_events(
+ seq INTEGER PRIMARY KEY CHECK(seq BETWEEN 1 AND 2048),
+ event_id TEXT NOT NULL UNIQUE CHECK(length(event_id)=36),
+ ts TEXT NOT NULL,
+ kind TEXT NOT NULL CHECK(kind IN ('genesis','evidence','review','worker','schedule','tick','hypothesis','critique','lesson')),
+ actor TEXT NOT NULL,
+ payload TEXT NOT NULL CHECK(json_valid(payload) AND length(payload)<=8192),
+ previous_hash TEXT NOT NULL CHECK(length(previous_hash)=64),
+ hash TEXT NOT NULL UNIQUE CHECK(length(hash)=64),
+ idempotency_key TEXT NOT NULL UNIQUE CHECK(length(idempotency_key)<=128)
+);
+CREATE TRIGGER IF NOT EXISTS hq2_no_update BEFORE UPDATE ON hq2_events BEGIN
+ SELECT RAISE(ABORT,'append only');
+END;
+CREATE TRIGGER IF NOT EXISTS hq2_no_delete BEFORE DELETE ON hq2_events BEGIN
+ SELECT RAISE(ABORT,'append only');
+END;
+CREATE TRIGGER IF NOT EXISTS hq2_chain_insert BEFORE INSERT ON hq2_events BEGIN
+ SELECT CASE WHEN NEW.seq != COALESCE((SELECT seq FROM hq2_events ORDER BY seq DESC LIMIT 1),0)+1
+ OR NEW.previous_hash != COALESCE((SELECT hash FROM hq2_events ORDER BY seq DESC LIMIT 1),replace(hex(zeroblob(32)),'0','0'))
+ OR (NEW.seq=1 AND NEW.kind!='genesis') OR (NEW.seq>1 AND NEW.kind='genesis')
+ THEN RAISE(ABORT,'invalid chain position') END;
+END;
+CREATE INDEX IF NOT EXISTS hq2_kind_seq ON hq2_events(kind,seq);
