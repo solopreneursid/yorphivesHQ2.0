@@ -1,5 +1,7 @@
 import {Journal,DomainError,Conflict,RELEASE,sha,exact} from "./core.mjs";
 import {D1Storage} from "./d1.mjs";
+import {Intelligence,WorkersAIProvider} from "./intelligence.mjs";
+function intelligence(j,env){return new Intelligence(j,{provider:env.HQ2_AI?new WorkersAIProvider(env.HQ2_AI):null,researchEnabled:env.HQ2_RESEARCH_ENABLED==="true",aiEnabled:env.HQ2_AI_ENABLED==="true",costApproved:env.HQ2_COST_APPROVED==="true"});}
 const headers={"cache-control":"no-store","x-content-type-options":"nosniff","x-frame-options":"DENY","referrer-policy":"no-referrer","cross-origin-resource-policy":"same-origin","content-security-policy":"default-src 'none'; style-src 'unsafe-inline'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"};
 const json=(v,status=200)=>new Response(JSON.stringify(v),{status,headers:{...headers,"content-type":"application/json; charset=utf-8"}});
 const page=`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>YorpHives HQ2</title><style>body{font:16px system-ui;background:#111b25;color:#edf4fa;max-width:800px;margin:40px auto;padding:16px}input,button{font:inherit;padding:10px}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#202d3b;padding:20px}</style><h1>YorpHives HQ2.0</h1><p>Private cloud runtime. No records are displayed before authentication.</p><label>Owner access token <input id="token" type="password" autocomplete="off"></label> <button id="read">Read status</button><pre id="result" aria-live="polite">Locked</pre><script src="/console.js"></script>`;
@@ -40,13 +42,21 @@ export default {
     const b=exact(await input(req),["kind","payload","idempotency_key"]);
     return json(await j.add(b.kind,b.payload,b.idempotency_key));
    }
+   if(req.method==="POST"&&p==="/api/research"){
+    const b=exact(await input(req),["source_id","request_id"]);return json(await intelligence(j,env).collect(b.source_id,b.request_id));
+   }
+   if(req.method==="POST"&&p==="/api/inference"){
+    const b=exact(await input(req),["mode","target","request_id"]);return json(await intelligence(j,env).infer(b.mode,b.target,b.request_id));
+   }
    return json({error:"unsupported route or method"},405);
   }catch(e){if(e instanceof Conflict)return json({error:e.message},409);if(e instanceof DomainError)return json({error:e.message},400);return json({error:"runtime operation failed"},503);}
  },
  async scheduled(controller,env){
-  // Deployment AND database owner opt-ins required. No AI or network fetch.
+  // Deployment AND database owner opt-ins required; research separately gated.
   if(env.HQ2_SCHEDULE_ENABLED!=="true"||env.HQ2_COST_APPROVED!=="true"||!env.HQ2_DB)return;
   const slot=Math.floor(controller.scheduledTime/3600000)*3600000;
-  await new Journal(new D1Storage(env.HQ2_DB)).tick(slot);
+  const j=new Journal(new D1Storage(env.HQ2_DB));
+  const tick=await j.tick(slot);
+  if(tick.state==="recorded")await intelligence(j,env).cycle(slot);
  }
 };

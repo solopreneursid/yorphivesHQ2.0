@@ -1,8 +1,9 @@
 // Portable, provider-neutral journal and record-only intelligence domain.
-export const RELEASE="0.16.0";
+import {SOURCES} from "./catalog.mjs";
+export const RELEASE="0.17.0";
 export const MAX_EVENTS=2048;
 export const ZERO="0".repeat(64);
-export const POLICY=Object.freeze({project:"yorphivesHQ2.0",format:"cloud-journal-v1",autonomy:2,external_budget_paise:0,external_execution:false,managed_inference:false});
+export const POLICY=Object.freeze({project:"yorphivesHQ2.0",format:"cloud-journal-v2",autonomy:2,external_budget_paise:0,external_execution:false,managed_inference:"public_only_explicit_opt_in"});
 const encoder=new TextEncoder();
 export class DomainError extends Error {}
 export class Conflict extends DomainError {}
@@ -22,6 +23,8 @@ export function command(kind,p){
  case "evidence":exact(p,["source","observation"]);return {source:str(p.source,500),observation:str(p.observation,2000),origin:"owner_supplied",verified:false};
  case "review":exact(p,["evidence_id","verdict","rationale"]);if(!["accepted","rejected"].includes(p.verdict))throw new DomainError("invalid verdict");return {evidence_id:ref(p.evidence_id),verdict:p.verdict,rationale:str(p.rationale),assurance:"authenticated_owner_attestation",independence_verified:false};
  case "worker":exact(p,["name","role"]);return {name:str(p.name,80),role:str(p.role,200),capabilities:["intelligence_review"],mode:"deterministic_only"};
+ case "research_policy":exact(p,["source_id","enabled"]);if(typeof p.source_id!=="string"||!Object.hasOwn(SOURCES,p.source_id)||typeof p.enabled!=="boolean")throw new DomainError("unknown source or switch");return {source_id:p.source_id,enabled:p.enabled,authorization:"owner_opt_in"};
+ case "ai_policy":exact(p,["enabled"]);if(typeof p.enabled!=="boolean")throw new DomainError("invalid switch");return {enabled:p.enabled,scope:"collected_public_evidence_only",authorization:"owner_opt_in"};
  case "schedule":exact(p,["enabled"]);if(typeof p.enabled!=="boolean")throw new DomainError("invalid switch");return {enabled:p.enabled,interval_seconds:3600,authorization:"owner_opt_in"};
  case "hypothesis":exact(p,["title","evidence_id","counterargument","validation"]);return {title:str(p.title,160),evidence_id:ref(p.evidence_id),counterargument:str(p.counterargument),validation:str(p.validation),verified:false,authorization:"none"};
  case "critique":exact(p,["hypothesis_id","verdict","rationale"]);if(!["revise","reject","consider"].includes(p.verdict))throw new DomainError("invalid critique");return {hypothesis_id:ref(p.hypothesis_id),verdict:p.verdict,rationale:str(p.rationale),independence_verified:false,authorization:"none"};
@@ -50,9 +53,10 @@ export async function verify(rows,anchor=ZERO,start=1){
 // Contract: head(), byKey(key), byId(id), latest(kind), rows(after,limit), append(event) -> boolean.
 export class Journal {
  constructor(storage){this.storage=storage;}
+ async checkPolicy(){const genesis=await this.storage.at(1);if(genesis)await verify([genesis]);return genesis;}
  async initialize(){
   const h=await this.storage.head();
-  if(h)return {created:false,head:h};
+  if(h){await this.checkPolicy();return {created:false,head:h};}
   const row=await makeEvent(null,"genesis","system",POLICY,"genesis");
   if(!await this.storage.append(row))throw new Conflict("retry initialization");
   return {created:true,head:row};
@@ -64,6 +68,7 @@ export class Journal {
  async record(kind,payload,key,actor,expectedHead=undefined){
   const head=await this.storage.head();
   if(!head)throw new DomainError("initialize first");
+  await this.checkPolicy();
   const existing=await this.storage.byKey(key);
   if(existing){
    const prior=JSON.parse(existing.payload);
@@ -74,7 +79,7 @@ export class Journal {
   if(expectedHead!==undefined&&head.hash!==expectedHead)throw new Conflict("state changed; retry");
   if(kind==="review"||kind==="hypothesis"){
    const e=await this.storage.byId(payload.evidence_id);
-   if(!e||e.kind!=="evidence")throw new DomainError("unknown evidence");
+   if(!e||!["evidence","collected_evidence"].includes(e.kind))throw new DomainError("unknown evidence");
    if(kind==="hypothesis"){
     const review=await this.storage.latestFor("review","evidence_id",e.event_id);
     if(!review||JSON.parse(review.payload).verdict!=="accepted")throw new DomainError("reviewed evidence required");
@@ -111,7 +116,7 @@ export class Journal {
  }
  async status(){
   const head=await this.storage.head(),schedule=await this.storage.latest("schedule"),tick=await this.storage.latest("tick");
-  return {release:RELEASE,mode:"cloud_runtime",initialized:!!head,events:head?.seq??0,head_hash:head?.hash??ZERO,schedule_enabled:schedule?JSON.parse(schedule.payload).enabled:false,last_tick:tick?JSON.parse(tick.payload):null,capacity:MAX_EVENTS,policy:POLICY,live_inference:false,full_chain_verified:false};
+  return {release:RELEASE,mode:"cloud_runtime",initialized:!!head,events:head?.seq??0,head_hash:head?.hash??ZERO,schedule_enabled:schedule?JSON.parse(schedule.payload).enabled:false,last_tick:tick?JSON.parse(tick.payload):null,capacity:MAX_EVENTS,policy:POLICY,live_inference_verified:false,full_chain_verified:false};
  }
  async exportPage(after,limit){
   if(!Number.isSafeInteger(after)||after<0||!Number.isSafeInteger(limit)||limit<1||limit>32)throw new DomainError("invalid page");
