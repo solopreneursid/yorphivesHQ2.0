@@ -1,4 +1,4 @@
-# yorphivesHQ2.0 — 0.13.0
+# yorphivesHQ2.0 — 0.14.0
 
 Independent greenfield strategic intelligence foundation. Nothing is imported from any existing YorpHives implementation. See `docs/foundational-definition.md` for the user-supplied governing specification.
 
@@ -159,3 +159,8 @@ Optional `.github/workflows/preview.yml` is fail-closed unless the repository va
 ## Intelligence integration (0.13.0)
 
 See [intelligence integration](docs/intelligence-increment.md) for source diagnostics, evidence-bound semantic comparisons, historical experiment learning and scoped cash-flow variance. See [operational increment](docs/operational-increment.md) for host preflight, restructuring and reconciliation. The local core remains independent; the public Cloudflare dashboard is a release snapshot only.
+
+
+## Local operation and recovery (0.14.0)
+
+See [operational readiness](docs/operation-readiness.md) for the opt-in bounded semantic timer, historical lesson tasks and non-destructive rollback staging. No timer is enabled by default. Real local model execution and continuous deployment remain target-host verification gates.
