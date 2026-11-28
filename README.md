@@ -1,4 +1,4 @@
-# yorphivesHQ2.0 — 0.9.0
+# yorphivesHQ2.0 — 0.13.0
 
 Independent greenfield strategic intelligence foundation. Nothing is imported from any existing YorpHives implementation. See `docs/foundational-definition.md` for the user-supplied governing specification.
 
@@ -154,3 +154,8 @@ New authenticated commands: `semantic-list`, `semantic-generate EVIDENCE_ID MODE
 The preview deploy helper accepts `--release` and `--sha256` for local validation; only `--apply` uses a dedicated token supplied through `HQ2_CF_PREVIEW_TOKEN`, `HQ2_CF_ACCOUNT_ID`, `HQ2_CF_SUBDOMAIN`. Compute the SHA-256 from the reviewed Git checkout. The helper targets only the existing HQ2 preview Worker. No CI secrets or automatic trigger are installed.
 
 Optional `.github/workflows/preview.yml` is fail-closed unless the repository variable `HQ2_PREVIEW_AUTODEPLOY` is explicitly set to `true`. Set the dedicated Cloudflare token as a GitHub Actions secret and the account ID/subdomain as repository variables before enabling it. The job uses the exact commit, reruns tests, and verifies the deployed HTTP content. Do not enable until runner minutes and Cloudflare billing are verified; no secrets or opt-in variable were configured by this release.
+
+
+## Intelligence integration (0.13.0)
+
+See [intelligence integration](docs/intelligence-increment.md) for source diagnostics, evidence-bound semantic comparisons, historical experiment learning and scoped cash-flow variance. See [operational increment](docs/operational-increment.md) for host preflight, restructuring and reconciliation. The local core remains independent; the public Cloudflare dashboard is a release snapshot only.
