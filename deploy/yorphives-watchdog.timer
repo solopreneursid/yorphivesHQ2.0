@@ -1,0 +1,9 @@
+[Unit]
+Description=Periodic local HQ health probe
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=5min
+AccuracySec=30s
+Unit=yorphives-watchdog.service
+[Install]
+WantedBy=timers.target

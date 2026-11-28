@@ -1,0 +1,5 @@
+# Reproducible source staging
+
+From a trusted local clone, use `python3 deploy/stage_release.py prepare REPOSITORY NEW_PRIVATE_DIRECTORY FULL_COMMIT_SHA` and then `python3 deploy/stage_release.py verify NEW_PRIVATE_DIRECTORY FULL_COMMIT_SHA`. Supply the exact reviewed Git commit, not a moving branch. The utility copies only tracked files from that commit, rejects symlinks and overwrites, and records SHA-256 file digests. It does not execute code, install packages, start services or verify a commit signature. The repository and chosen commit must already be trusted. The locally generated manifest detects accidental changes, not a malicious owner who rewrites both files and manifest.
+
+Run `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -v` from the staged directory. Test records are not production host verification. Do not copy private model weights, credentials or live state into the public source repository. Installation and activation remain separate explicit host operations.

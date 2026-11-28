@@ -1,4 +1,4 @@
-# yorphivesHQ2.0 — 0.14.0
+# yorphivesHQ2.0 — 0.15.0
 
 Independent greenfield strategic intelligence foundation. Nothing is imported from any existing YorpHives implementation. See `docs/foundational-definition.md` for the user-supplied governing specification.
 
@@ -164,3 +164,8 @@ See [intelligence integration](docs/intelligence-increment.md) for source diagno
 ## Local operation and recovery (0.14.0)
 
 See [operational readiness](docs/operation-readiness.md) for the opt-in bounded semantic timer, historical lesson tasks and non-destructive rollback staging. No timer is enabled by default. Real local model execution and continuous deployment remain target-host verification gates.
+
+
+## Operational closure (0.15.0)
+
+See [closure](docs/closure.md) for owner-controlled workforce release and rollback, full-history SQLite checkpoints and an independent local watchdog; [technology watches](docs/technology-watch.md) for scheduled technology/learning review; and [source staging](docs/stage-release.md) for exact-commit deployment preparation. Actual target-host installation and inference remain unverified.

@@ -70,12 +70,20 @@ class Restructuring:
     def list(self):
         with self.store.transaction():
             self.store.verify(); proposals, reviews = self._state(); reviewers = Reviewers(self.store)._state(); out=[]
+            releases={}
+            rolled=set()
+            for event in self.store.db.execute("SELECT event_id,kind,payload FROM events WHERE kind IN ('workforce_release','workforce_rollback') ORDER BY seq"):
+                data=json.loads(event['payload'])
+                if event['kind']=='workforce_release':releases[data['proposal_id']]=event['event_id']
+                else:rolled.add(data['release_id'])
             for pid,p in proposals.items():
                 r=reviews.get(pid)
                 state='awaiting_review'
                 if not self._current(p) or (r and not reviewers.get(r['reviewer_id'],{}).get('active')): state='reassessment_required'
                 elif r: state='founder_review_recommended' if r['verdict']=='accept' else 'rejected'
-                out.append({'proposal_id':pid, **p, 'review':r, 'state':state, 'executed':False})
+                release_id=releases.get(pid)
+                if release_id:state='rolled_back_by_owner' if release_id in rolled else 'applied_by_owner'
+                out.append({'proposal_id':pid, **p, 'review':r, 'state':state, 'executed':bool(release_id),'release_id':release_id})
             return out
 
 
