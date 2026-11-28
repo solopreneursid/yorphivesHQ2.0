@@ -1,0 +1,28 @@
+[Unit]
+Description=YorphivesHQ2.0 owner-authorized local semantic cycle
+[Service]
+Type=oneshot
+User=yorphq
+Group=yorphq
+WorkingDirectory=/opt/yorphives-hq
+StateDirectory=yorphives-hq
+StateDirectoryMode=0700
+UMask=0077
+ExecStart=/usr/bin/python3 -m hq.operation --db /var/lib/yorphives-hq/hq.sqlite3 tick
+TimeoutStartSec=120
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_UNIX
+CapabilityBoundingSet=
+MemoryMax=2560M
+CPUQuota=100%
+TasksMax=32
+LimitNOFILE=128
+LimitCORE=0
+LimitFSIZE=96M

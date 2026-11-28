@@ -1,0 +1,9 @@
+[Unit]
+Description=Periodic bounded local semantic cycle
+[Timer]
+OnBootSec=10min
+OnUnitActiveSec=1h
+AccuracySec=1min
+Unit=yorphives-operation.service
+[Install]
+WantedBy=timers.target

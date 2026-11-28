@@ -51,9 +51,10 @@ def parse_draft(raw, excerpt):
 class Semantic:
     def __init__(self, store): self.store = store
 
-    def generate(self, eid, model_id):
+    def generate(self, eid, model_id, *, guard=None):
         with self.store.transaction():
             self.store.verify()
+            if guard is not None: guard()
             source = evidence_input(self.store,eid)
             if not qualified(self.store,model_id): raise DomainError('fresh local model qualification required')
             if self.store.db.execute("SELECT count(*) FROM events WHERE kind='semantic_draft'").fetchone()[0] >= MAX_DRAFTS: raise DomainError('draft inventory full')
@@ -66,6 +67,7 @@ class Semantic:
         p = parse_draft(run['output'],source['excerpt'])
         with self.store.transaction():
             self.store.verify()
+            if guard is not None: guard()
             if evidence_input(self.store,eid)!=source or not qualified(self.store,model_id): raise DomainError('evidence or model qualification changed during inference')
             old = self.store.db.execute("SELECT event_id FROM events WHERE kind='semantic_draft' AND json_extract(payload,'$.run_id')=?", (run['run_id'],)).fetchone()
             if old: return {'draft_id':old['event_id'],'created':False}
