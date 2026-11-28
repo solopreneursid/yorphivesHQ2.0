@@ -1,0 +1,30 @@
+[Unit]
+Description=YorphivesHQ2.0 bounded owner-authorized research tick
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=yorphq
+Group=yorphq
+WorkingDirectory=/opt/yorphives-hq
+StateDirectory=yorphives-hq
+StateDirectoryMode=0700
+UMask=0077
+ExecStart=/usr/bin/python3 -m hq --db /var/lib/yorphives-hq/hq.sqlite3 research-tick
+TimeoutStartSec=60
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+CapabilityBoundingSet=
+MemoryMax=192M
+CPUQuota=25%
+TasksMax=8
+LimitNOFILE=128
+LimitCORE=0
+LimitFSIZE=96M

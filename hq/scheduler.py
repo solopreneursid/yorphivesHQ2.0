@@ -19,7 +19,7 @@ class Scheduler:
 
     def _state(self):
         schedules = {}
-        for row in self.store.rows():
+        for row in self.store.db.execute("SELECT event_id,kind,payload FROM events WHERE kind IN ('schedule_created','schedule_paused','schedule_dispatched') ORDER BY seq"):
             kind = row['kind']
             if kind not in ('schedule_created', 'schedule_paused', 'schedule_dispatched'):
                 continue

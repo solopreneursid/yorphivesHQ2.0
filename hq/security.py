@@ -50,7 +50,7 @@ def enroll_owner(store):
 
 def owner_gate(store, command):
     # Unattended scheduler and scoped worker submit use separate trusted OS / worker boundaries.
-    if command in ('scheduler-tick', 'scheduler-run', 'worker-submit'): return
+    if command in ('scheduler-tick', 'scheduler-run', 'worker-submit', 'research-tick'): return
     owner = _owner(store)
     if owner is None: raise DomainError('enroll owner first using owner-enroll')
     token = getpass.getpass('Owner credential: ') if sys.stdin.isatty() else sys.stdin.readline(130).rstrip('\r\n')

@@ -13,6 +13,9 @@ from .benchmark import qualify
 from .strategy import Strategy, DIMENSIONS
 from .console import make_server
 from .finance import Finance
+from .discovery import Discovery
+from .lab import Lab
+from .sentinel import health, evolution
 import getpass
 from pathlib import Path
 from .broker import serve as serve_broker
@@ -105,6 +108,14 @@ def main(argv=None):
     p = cmds.add_parser('finance-project'); p.add_argument('--opportunity-id',required=True); p.add_argument('--title',required=True); p.add_argument('--months',type=int,required=True); p.add_argument('--input',required=True); p.add_argument('--supersedes')
     cmds.add_parser('finance-list')
     p = cmds.add_parser('console-run'); p.add_argument('--port',type=int,default=8765)
+    for name in ('research-plan','lab-list','health','evolution-review','research-tick','research-auto-enable','research-auto-disable'):
+        cmds.add_parser(name)
+    p=cmds.add_parser('research-cycle'); p.add_argument('--limit',type=int,default=2)
+    p=cmds.add_parser('lab-plan')
+    for field in ('opportunity-id','hypothesis','metric','unit','protocol'):
+        p.add_argument('--'+field,required=True)
+    p.add_argument('--direction',choices=['at_least','at_most'],required=True); p.add_argument('--threshold',type=int,required=True)
+    p=cmds.add_parser('lab-result'); p.add_argument('--experiment-id',required=True); p.add_argument('--observed',type=int,required=True); p.add_argument('--evidence-id',required=True); p.add_argument('--limitations',required=True)
     a = parser.parse_args(argv)
     try:
         fresh_init = a.command == 'init' and not Path(a.db).exists()
@@ -122,6 +133,15 @@ def main(argv=None):
                 try: scenarios=json.loads(raw)
                 except (ValueError,UnicodeError,RecursionError) as exc: raise DomainError('invalid financial JSON') from exc
                 result={'projection_id':Finance(store).create(a.opportunity_id,a.title,a.months,scenarios,a.supersedes)}
+            elif a.command == 'research-plan': result=Discovery(store).plan()
+            elif a.command == 'research-cycle': result=Discovery(store).cycle(a.limit)
+            elif a.command == 'research-tick': result=Discovery(store).cycle(2,automatic=True)
+            elif a.command in ('research-auto-enable','research-auto-disable'): result=Research(store).set_automation(a.command=='research-auto-enable')
+            elif a.command == 'lab-plan': result={'experiment_id':Lab(store).plan(a.opportunity_id,a.hypothesis,a.metric,a.unit,a.direction,a.threshold,a.protocol)}
+            elif a.command == 'lab-result': result={'event_id':Lab(store).result(a.experiment_id,a.observed,a.evidence_id,a.limitations)}
+            elif a.command == 'lab-list': result=Lab(store).list()
+            elif a.command == 'health': result=health(store)
+            elif a.command == 'evolution-review': result=evolution(store)
             elif a.command == 'finance-list': result=Finance(store).list()
             elif a.command == 'console-run':
                 with make_server(a.db,a.port) as server:

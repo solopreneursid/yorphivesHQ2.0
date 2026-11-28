@@ -1,0 +1,11 @@
+[Unit]
+Description=Periodic bounded Yorphives research
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=1h
+AccuracySec=1min
+Unit=yorphives-research.service
+
+[Install]
+WantedBy=timers.target

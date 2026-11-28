@@ -1,4 +1,4 @@
-"""Owner-triggered, bounded public research. No worker or scheduler network capability."""
+"""Bounded public research; exact owner enrollment and optional explicit automation."""
 import fcntl
 import hashlib
 import http.client
@@ -117,6 +117,11 @@ def fetch_bounded(url, etag, modified):
     return json.loads(result.stdout)
 
 
+def automation_state(store):
+    row=store.db.execute("SELECT event_id,payload FROM events WHERE kind='research_automation' ORDER BY seq DESC LIMIT 1").fetchone()
+    return {'enabled':False,'generation':None} if row is None else {'enabled':json.loads(row['payload'])['enabled'],'generation':row['event_id']}
+
+
 class Research:
     def __init__(self, store): self.store = store
 
@@ -155,7 +160,7 @@ class Research:
             recent = [r for r in runs.values() if r['started_at'] > now_seconds() - 86400]
             return {'sources': list(sources.values()), 'attempts_reserved_24h': len(recent), 'attempt_limit': DAILY_FETCHES,
                     'max_response_bytes': MAX_BYTES, 'reserved_body_bytes_24h': len(recent)*MAX_BYTES,
-                    'network_scope': 'owner_triggered_only', 'external_spend_paise': 0}
+                    'network_scope': 'exact_owner_enrolled_only', 'automation':automation_state(self.store), 'external_spend_paise': 0}
 
     @contextmanager
     def _lock(self):
@@ -166,11 +171,21 @@ class Research:
             yield
         finally: os.close(fd)
 
-    def collect(self, actor, source_id):
+    def set_automation(self, enabled):
+        if type(enabled) is not bool: raise DomainError('invalid automation setting')
+        with self.store.transaction():
+            self.store.verify()
+            if automation_state(self.store)['enabled'] == enabled: return automation_state(self.store)
+            self.store.append('research_automation','local-os-owner',{'enabled':enabled,'scope':'exact owner-enrolled HTTPS sources only','cost_paise':0})
+            return automation_state(self.store)
+
+    def collect(self, actor, source_id, *, automatic=False):
         actor = required(actor, 'owner', 128)
         with self._lock():
             with self.store.transaction():
                 self.store.verify()
+                authorization = automation_state(self.store) if automatic else None
+                if automatic and not authorization['enabled']: raise DomainError('research automation disabled')
                 sources, runs = self._state()
                 source = sources.get(source_id)
                 if not source or not source['enabled']: raise DomainError('unknown or disabled source')
@@ -188,8 +203,8 @@ class Research:
                 fetched = {'state': 'failed', 'error': type(exc).__name__ + ': ' + str(exc)[:200]}
             with self.store.transaction():
                 self.store.verify()
-                if not self._state()[0][source_id]['enabled']:
-                    fetched = {'state': 'discarded', 'reason': 'source disabled during collection'}
+                if (automatic and automation_state(self.store) != authorization) or not self._state()[0][source_id]['enabled']:
+                    fetched = {'state': 'discarded', 'reason': 'source or automation authority changed during collection'}
                 if fetched.get('state') == 'collected':
                     if any(r.get('sha256') == fetched['sha256'] for r in past):
                         fetched['state'] = 'duplicate'

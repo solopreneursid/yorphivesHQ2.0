@@ -44,7 +44,7 @@ class Flow:
 
     def _state(self):
         jobs = {}
-        for row in self.store.rows():
+        for row in self.store.db.execute("SELECT event_id,kind,payload FROM events WHERE kind IN ('task_queued','task_succeeded','task_failed') ORDER BY seq"):
             kind = row['kind']
             if kind == 'task_queued':
                 p = json.loads(row['payload'])

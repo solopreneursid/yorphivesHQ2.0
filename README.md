@@ -1,4 +1,4 @@
-# yorphivesHQ2.0 — 0.8.0
+# yorphivesHQ2.0 — 0.9.0
 
 Independent greenfield strategic intelligence foundation. Nothing is imported from any existing YorpHives implementation. See `docs/foundational-definition.md` for the user-supplied governing specification.
 
@@ -122,3 +122,9 @@ Open `http://127.0.0.1:8765/`; browser username is `owner`, password is your enr
 ## Financial intelligence (v0.8.0)
 
 YorpFinance calculates bounded INR cash-flow scenarios for strategic opportunities, records evidence gaps and shows projections in the authenticated local console. See [v0.8.0 release notes](docs/release-0.8.0.md) for the JSON input contract, calculation scope and limitations. Use `python3 -m hq finance-project --help` and `python3 -m hq finance-list`. No forecast grants financial authority.
+
+## v0.9.0 — Intelligence operations
+
+All owner commands require the existing owner credential. `research-plan` lists due sources, freshness and unverified link candidates; `research-cycle --limit 2` selects due enrolled sources. `research-auto-enable` explicitly authorizes periodic bounded collection of exact owner-enrolled sources; `research-auto-disable` revokes it. `research-tick` is a trusted local OS service entry point; it does nothing while disabled. See `deploy/yorphives-research.service` and `.timer` for optional systemd units using the existing dedicated `yorphq` account. Install only after verifying the actual host, credentials, network policy and source permissions. The timer is not installed by the source package. No private evidence belongs in GitHub or the public Cloudflare preview.
+
+`lab-plan --opportunity-id ID --hypothesis TEXT --metric TEXT --unit TEXT --direction at_least --threshold 10 --protocol TEXT` registers an experiment; `lab-result --experiment-id ID --observed 12 --evidence-id ID --limitations TEXT` records an owner-reported result with authenticated accepted evidence registered after the plan. `lab-list` shows reassessment status. `health` checks local journal, SQLite, storage and job health; `evolution-review` gives advisory restructuring candidates only. `console-run` exposes these records only via the existing authenticated loopback interface. For remote access, use an existing trusted SSH tunnel to loopback rather than publicly exposing the HTTP server.

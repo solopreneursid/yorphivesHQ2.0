@@ -47,6 +47,17 @@ test_persistence_and_idempotency (test_flow.FlowTests.test_persistence_and_idemp
 test_priority_and_delay (test_flow.FlowTests.test_priority_and_delay) ... ok
 test_reject_external_spend_and_unknown_tasks (test_flow.FlowTests.test_reject_external_spend_and_unknown_tasks) ... ok
 test_retries_and_dead_letter (test_flow.FlowTests.test_retries_and_dead_letter) ... ok
+test_automation_default_off_and_revocation (test_intelligence.IntelligenceTests.test_automation_default_off_and_revocation) ... ok
+test_backup (test_intelligence.IntelligenceTests.test_backup) ... ok
+test_budget_and_freshness (test_intelligence.IntelligenceTests.test_budget_and_freshness) ... ok
+test_console (test_intelligence.IntelligenceTests.test_console) ... ok
+test_cycle_limits_and_cooldown (test_intelligence.IntelligenceTests.test_cycle_limits_and_cooldown) ... ok
+test_discovery_no_authorization (test_intelligence.IntelligenceTests.test_discovery_no_authorization) ... ok
+test_evolution_failure_threshold (test_intelligence.IntelligenceTests.test_evolution_failure_threshold) ... ok
+test_experiment_preregistration_and_evidence (test_intelligence.IntelligenceTests.test_experiment_preregistration_and_evidence) ... ok
+test_health_and_advisory_only (test_intelligence.IntelligenceTests.test_health_and_advisory_only) ... ok
+test_lab_invalid (test_intelligence.IntelligenceTests.test_lab_invalid) ... ok
+test_lab_requires_post_registration_evidence (test_intelligence.IntelligenceTests.test_lab_requires_post_registration_evidence) ... ok
 test_abandoned_reservation (test_mind.MindTests.test_abandoned_reservation) ... ok
 test_adapter_result_is_draft (test_mind.MindTests.test_adapter_result_is_draft) ... ok
 test_budget_and_cache (test_mind.MindTests.test_budget_and_cache) ... ok
@@ -91,6 +102,6 @@ test_revoked_critic_invalidates (test_strategy.StrategyTests.test_revoked_critic
 test_revoked_evidence_reviewer (test_strategy.StrategyTests.test_revoked_evidence_reviewer) ... ok
 
 ----------------------------------------------------------------------
-Ran 91 tests in 3.641s
+Ran 102 tests in 2.736s
 
 OK
