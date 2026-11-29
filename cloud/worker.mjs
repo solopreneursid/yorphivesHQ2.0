@@ -1,12 +1,11 @@
 import {Journal,DomainError,Conflict,RELEASE,sha,exact} from "./core.mjs";
 import {D1Storage} from "./d1.mjs";
+import {page,script} from "./console.mjs";
 import {enroll,revoke,attest} from "./reviewers.mjs";
 import {Intelligence,WorkersAIProvider} from "./intelligence.mjs";
 function intelligence(j,env){return new Intelligence(j,{provider:env.HQ2_AI?new WorkersAIProvider(env.HQ2_AI):null,researchEnabled:env.HQ2_RESEARCH_ENABLED==="true",aiEnabled:env.HQ2_AI_ENABLED==="true",costApproved:env.HQ2_COST_APPROVED==="true"});}
 const headers={"cache-control":"no-store","x-robots-tag":"noindex, nofollow","x-content-type-options":"nosniff","x-frame-options":"DENY","referrer-policy":"no-referrer","cross-origin-resource-policy":"same-origin","content-security-policy":"default-src 'none'; style-src 'unsafe-inline'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"};
 const json=(v,status=200)=>new Response(JSON.stringify(v),{status,headers:{...headers,"content-type":"application/json; charset=utf-8"}});
-const page=`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>YorpHives HQ2</title><style>body{font:16px system-ui;background:#111b25;color:#edf4fa;max-width:800px;margin:40px auto;padding:16px}input,button{font:inherit;padding:10px}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#202d3b;padding:20px}</style><h1>YorpHives HQ2.0</h1><p>Private cloud runtime. No records are displayed before authentication.</p><label>Owner access token <input id="token" type="password" autocomplete="off"></label> <button id="read">Read status</button><pre id="result" aria-live="polite">Locked</pre><script src="/console.js"></script>`;
-const script=`document.getElementById("read").onclick=async()=>{const t=document.getElementById("token");const out=document.getElementById("result");try{const r=await fetch("/api/status",{headers:{Authorization:"Bearer "+t.value},cache:"no-store"});out.textContent=JSON.stringify(await r.json(),null,2);}catch{out.textContent="Unavailable";}finally{t.value="";}};`;
 async function authenticated(req,env){
  if(typeof env.HQ2_OWNER_TOKEN!=="string"||!/^[A-Za-z0-9_-]{43,128}$/.test(env.HQ2_OWNER_TOKEN))return false;
  const auth=req.headers.get("authorization")??"";

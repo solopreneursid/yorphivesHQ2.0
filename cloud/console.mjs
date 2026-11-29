@@ -1,0 +1,77 @@
+// No external scripts, cookies, persistent browser storage or credential logging.
+export const page = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>YorpHives HQ2 — Staging</title><style>
+:root{color-scheme:dark;font:16px system-ui;background:#0e1721;color:#eaf1f7}body{max-width:920px;margin:32px auto;padding:0 20px}h1{margin-bottom:6px}p{line-height:1.5;color:#bdcbd6}section{background:#172432;border:1px solid #344859;border-radius:10px;padding:18px;margin:20px 0}label{display:block;margin:10px 0 4px}input,textarea,select,button{font:inherit;padding:10px;border:1px solid #567084;border-radius:5px;background:#0e1721;color:#fff;box-sizing:border-box}input,textarea,select{width:100%}button{cursor:pointer;background:#255873;margin:8px 8px 0 0}button:disabled{opacity:.5;cursor:not-allowed}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#0e1721;padding:16px;border-radius:6px;max-height:420px;overflow:auto}small{color:#b0c0ce}.warning{color:#f6d49b}fieldset{border:0;padding:0;margin:0} [hidden]{display:none!important}</style>
+<h1>YorpHives HQ2.0</h1><p>Private operational staging · founder access</p><p class="warning">Not production-approved. No AI or recurring jobs are activated by this page.</p>
+<section><h2>Owner access</h2><p>Generate a new private credential only for first-time enrollment. Save it in your password manager and enter it as the HQ2_OWNER_TOKEN secret in Cloudflare. The generator never sends the credential anywhere.</p><label for="token">Owner credential</label><input id="token" type="password" autocomplete="off" spellcheck="false"><button id="generate">Generate private credential</button><button id="show">Show / hide</button><button id="connect">Connect</button><button id="lock">Lock</button><p id="auth" role="status">Locked</p></section>
+<section id="workspace" hidden><h2>Operational status</h2><button id="refresh">Refresh</button><button id="initialize">Initialize empty journal</button><p id="state" role="status"></p><pre id="status">No status loaded.</pre>
+<h2>Evidence and strategic records</h2><label for="kind">Record type</label><select id="kind"><option value="evidence">Evidence observation</option><option value="review">Owner evidence review</option><option value="worker">Deterministic worker</option><option value="hypothesis">Strategic hypothesis</option><option value="critique">Strategic critique</option><option value="lesson">Organizational lesson</option></select><label for="payload">Record data (JSON)</label><textarea id="payload" rows="7" spellcheck="false"></textarea><small>Review the complete content before submitting. Records are append-only; the submission does not execute external actions.</small><br><button id="record">Record</button><pre id="recordResult"></pre>
+<h2>Journal inspection</h2><p>Read a bounded page of private journal records. Page verification is not a complete independently anchored backup.</p><label for="cursor">After event sequence</label><input id="cursor" type="number" min="0" step="1" value="0"><button id="export">Read page</button><pre id="journal"></pre></section>
+<script src="/console.js"></script></html>`;
+export const script = `"use strict";
+const by=id=>document.getElementById(id);
+let token="",busy=false,epoch=0,lastSubmission=null;
+const examples={
+ evidence:{source:"",observation:""},
+ review:{evidence_id:"",verdict:"accepted",rationale:""},
+ worker:{name:"",role:""},
+ hypothesis:{title:"",evidence_id:"",counterargument:"",validation:""},
+ critique:{hypothesis_id:"",verdict:"consider",rationale:""},
+ lesson:{hypothesis_id:"",observation:"",limitations:""}
+};
+function lock(){
+ epoch++;token="";lastSubmission=null;by("token").value="";by("token").type="password";by("workspace").hidden=true;by("auth").textContent="Locked";
+ for(const id of ["state","status","recordResult","journal","payload"]) {if(id==="payload")by(id).value="";else by(id).textContent="";}
+ by("cursor").value="0";
+}
+function setBusy(v){busy=v;for(const id of ["generate","connect","refresh","initialize","record","export"])by(id).disabled=v;}
+async function request(path,method="GET",body){
+ const mine=epoch;const headers={Authorization:"Bearer "+token};
+ const options={method,headers,cache:"no-store",credentials:"omit",redirect:"error"};
+ if(body!==undefined){headers["Content-Type"]="application/json";options.body=JSON.stringify(body);}
+ const r=await fetch(path,options);const data=await r.json();
+ if(mine!==epoch)throw new Error("Session locked");
+ if(r.status===401){lock();throw new Error("Owner authentication required");}
+ if(!r.ok)throw new Error("Request refused ("+r.status+"): "+String(data.error??"Unavailable"));
+ return data;
+}
+async function run(f,target="state"){
+ if(busy)return;const mine=epoch;setBusy(true);
+ try{await f();}catch(e){if(mine===epoch)by(target).textContent=String(e.message??"Unavailable");}
+ finally{setBusy(false);}
+}
+async function refresh(){
+ const s=await request("/api/status");
+ by("status").textContent=JSON.stringify(s,null,2);
+ by("state").textContent=s.initialized?"Journal initialized":"Database bound; journal not initialized";
+ by("initialize").hidden=s.initialized;
+}
+function example(){by("payload").value=JSON.stringify(examples[by("kind").value],null,2);}
+by("generate").onclick=()=>{if(busy)return;const bytes=crypto.getRandomValues(new Uint8Array(32));by("token").value=[...bytes].map(b=>b.toString(16).padStart(2,"0")).join("");by("token").type="text";by("auth").textContent="Generated locally. Save privately; no request made.";};
+by("show").onclick=()=>{by("token").type=by("token").type==="password"?"text":"password";};
+by("lock").onclick=lock;
+by("connect").onclick=()=>run(async()=>{
+ const entered=by("token").value.trim();if(!/^[A-Za-z0-9_-]{43,128}$/.test(entered))throw new Error("Enter the enrolled owner credential");
+ token=entered;by("token").value="";by("token").type="password";
+ await refresh();by("auth").textContent="Authenticated";by("workspace").hidden=false;example();
+},"auth");
+by("refresh").onclick=()=>run(refresh);
+by("initialize").onclick=()=>run(async()=>{
+ if(!confirm("Initialize the new, empty organizational journal? No existing journal will be replaced."))return;
+ await request("/api/init","POST");await refresh();
+});
+by("kind").onchange=example;
+by("record").onclick=()=>run(async()=>{
+ const kind=by("kind").value,payload=JSON.parse(by("payload").value);
+ const signature=JSON.stringify([kind,payload]);
+ if(!confirm("Append this record to organizational memory?"))return;
+ if(!lastSubmission||lastSubmission.signature!==signature)lastSubmission={signature,key:crypto.randomUUID()};
+ const result=await request("/api/record","POST",{kind,payload,idempotency_key:lastSubmission.key});
+ by("recordResult").textContent=JSON.stringify(result,null,2);lastSubmission=null;await refresh();
+},"recordResult");
+by("export").onclick=()=>run(async()=>{
+ const after=Number(by("cursor").value);
+ if(!Number.isSafeInteger(after)||after<0)throw new Error("Invalid sequence");
+ const data=await request("/api/export?after="+after+"&limit=16");by("journal").textContent=JSON.stringify(data,null,2);
+ by("cursor").value=String(data.next_cursor);
+},"journal");
+window.addEventListener("pagehide",lock);`;

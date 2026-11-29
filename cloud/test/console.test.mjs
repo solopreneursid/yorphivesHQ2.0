@@ -1,0 +1,16 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {Script} from "node:vm";
+import worker from "../worker.mjs";
+import {page,script} from "../console.mjs";
+test("browser console assets load without exposing state",async()=>{
+ const response=await worker.fetch(new Request("https://hq.example/"),{});
+ assert.equal(response.status,200);assert.equal(response.headers.get("cache-control"),"no-store");assert.ok(response.headers.get("content-security-policy").includes("script-src 'self'"));
+ assert.equal(await response.text(),page);
+ const js=await worker.fetch(new Request("https://hq.example/console.js"),{});
+ assert.equal(await js.text(),script);assert.doesNotThrow(()=>new Script(script));
+ assert.ok(page.includes("Initialize empty journal"));
+ assert.ok(page.includes("Generate private credential"));
+ assert.ok(!/localStorage|sessionStorage|document\.cookie|innerHTML/.test(script));
+ assert.equal((await worker.fetch(new Request("https://hq.example/api/status"),{})).status,401);
+});
