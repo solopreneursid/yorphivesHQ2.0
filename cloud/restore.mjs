@@ -14,9 +14,9 @@ export async function restore(archive,destination,expectedHead){
  try{
   const path=join(root,"hq2.sqlite3");db=new DatabaseSync(path);chmodSync(path,0o600);
   db.exec(schema);db.exec("BEGIN IMMEDIATE");
-  const stmt=db.prepare("INSERT INTO hq2_events(seq,event_id,ts,kind,actor,payload,previous_hash,hash,idempotency_key) VALUES(?,?,?,?,?,?,?,?,?)");
+  const stmt=db.prepare("INSERT INTO hq2_events_v4(seq,event_id,ts,kind,actor,payload,previous_hash,hash,idempotency_key) VALUES(?,?,?,?,?,?,?,?,?)");
   for(const e of archive.rows)stmt.run(e.seq,e.event_id,e.ts,e.kind,e.actor,e.payload,e.previous_hash,e.hash,e.idempotency_key);
-  const checked=await verify(db.prepare("SELECT * FROM hq2_events ORDER BY seq").all());
+  const checked=await verify(db.prepare("SELECT * FROM hq2_events_v4 ORDER BY seq").all());
   if(checked.head_hash!==expectedHead||db.prepare("PRAGMA integrity_check").get().integrity_check!=="ok")throw new Error("recovery verification failed");
   db.exec("COMMIT");db.close();db=null;
   return {state:"isolated_recovery_verified",events:proof.events,head_hash:expectedHead,live_database_modified:false};

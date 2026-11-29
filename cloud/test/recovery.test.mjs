@@ -69,7 +69,7 @@ test("fixed anchor archive and isolated restore, concurrent append excluded",asy
  await assert.rejects(restore(archive,dest,"0".repeat(64)),DomainError);assert.equal(existsSync(dest),false);
  assert.equal((await restore(archive,dest,head.hash)).events,35);
  const restored=new DatabaseSync(join(dest,"hq2.sqlite3"),{readOnly:true});t.after(()=>restored.close());
- assert.equal((await verify(restored.prepare("SELECT * FROM hq2_events ORDER BY seq").all())).head_hash,head.hash);
+ assert.equal((await verify(restored.prepare("SELECT * FROM hq2_events_v4 ORDER BY seq").all())).head_hash,head.hash);
  await assert.rejects(restore(archive,dest,head.hash));
  const changed=structuredClone(archive);changed.rows[2].actor="tampered";
  await assert.rejects(validateArchive(changed,head.hash),DomainError);
