@@ -1,5 +1,6 @@
 import {Journal,DomainError,Conflict,RELEASE,sha,exact} from "./core.mjs";
 import {D1Storage} from "./d1.mjs";
+import {business} from "./business.mjs";
 import {page,script} from "./console.mjs";
 import {enroll,revoke,attest} from "./reviewers.mjs";
 import {Intelligence,WorkersAIProvider} from "./intelligence.mjs";
@@ -49,6 +50,7 @@ export default {
    if(req.method==="POST"&&p==="/api/init")return json(await j.initialize());
    if(req.method==="POST"&&p==="/api/reviewer/enroll"){const b=exact(await input(req),["payload","idempotency_key"]);return json(await enroll(j,b.payload,b.idempotency_key,env.HQ2_OWNER_TOKEN));}
    if(req.method==="POST"&&p==="/api/reviewer/revoke"){const b=exact(await input(req),["reviewer_id","idempotency_key"]);return json(await revoke(j,b.reviewer_id,b.idempotency_key));}
+   if(req.method==="POST"&&p==="/api/business"){const b=exact(await input(req),["kind","payload","idempotency_key"]);return json(await business(j,b.kind,b.payload,b.idempotency_key));}
    if(req.method==="POST"&&p==="/api/record"){
     const b=exact(await input(req),["kind","payload","idempotency_key"]);
     return json(await j.add(b.kind,b.payload,b.idempotency_key));

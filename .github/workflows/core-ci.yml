@@ -41,3 +41,20 @@ jobs:
         run: python3 -m unittest discover -s tests -v
       - name: Verify cloud runtime with real SQLite
         run: node --experimental-sqlite --test cloud/test/*.test.mjs
+  hosted-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Verify public staging endpoint and denied private access
+        shell: bash
+        run: |
+          set -euo pipefail
+          base=https://yorphives-hq2-staging.solopreneursid-proy.workers.dev
+          curl --fail --silent --show-error --max-time 15 "$base/health" -o /tmp/hq2-health.json
+          python3 -c 'import json; x=json.load(open("/tmp/hq2-health.json")); assert x["service"]=="hq2" and x["mode"]=="cloud_runtime" and x["status"]=="endpoint_available"; print("Observed hosted release:", x["release"])'
+          code=$(curl --silent --show-error --max-time 15 -o /dev/null -w '%{http_code}' "$base/api/status")
+          test "$code" = 401
+          code=$(curl --silent --show-error --max-time 15 -o /dev/null -w '%{http_code}' -X POST "$base/api/init")
+          test "$code" = 401
+          curl --fail --silent --show-error --max-time 15 "$base/" -o /tmp/hq2-console.html
+          grep -q 'YorpHives HQ2' /tmp/hq2-console.html

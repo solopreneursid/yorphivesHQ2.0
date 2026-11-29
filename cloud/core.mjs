@@ -1,9 +1,9 @@
 // Portable, provider-neutral journal and record-only intelligence domain.
 import {SOURCES} from "./catalog.mjs";
-export const RELEASE="0.18.1";
+export const RELEASE="0.19.0";
 export const MAX_EVENTS=16384;
 export const ZERO="0".repeat(64);
-export const POLICY=Object.freeze({project:"yorphivesHQ2.0",format:"cloud-journal-v3",autonomy:2,external_budget_paise:0,external_execution:false,managed_inference:"public_only_explicit_opt_in"});
+export const POLICY=Object.freeze({project:"yorphivesHQ2.0",format:"cloud-journal-v4",autonomy:2,external_budget_paise:0,external_execution:false,managed_inference:"public_only_explicit_opt_in"});
 const encoder=new TextEncoder();
 export class DomainError extends Error {}
 export class Conflict extends DomainError {}
@@ -53,7 +53,7 @@ export async function verify(rows,anchor=ZERO,start=1){
 // Contract: head(), byKey(key), byId(id), latest(kind), rows(after,limit), append(event) -> boolean.
 export class Journal {
  constructor(storage){this.storage=storage;}
- async checkPolicy(){const genesis=await this.storage.at(1);if(genesis)await verify([genesis]);return genesis;}
+ async checkPolicy(){const genesis=await this.storage.at(1);if(!genesis)throw new DomainError("missing genesis");await verify([genesis]);return genesis;}
  async initialize(){
   const h=await this.storage.head();
   if(h){await this.checkPolicy();return {created:false,head:h};}

@@ -18,7 +18,7 @@ test("genesis, idempotency and immutable chain",async()=>{
  assert.equal((await j.add("evidence",{source:"fixture",observation:"public test text"},"e")).created,false);
  await assert.rejects(j.add("evidence",{source:"fixture",observation:"changed"},"e"),Conflict);
  const page=await j.exportPage(0,32);assert.equal((await verify(page.rows)).events,2);
- assert.throws(()=>db.exec("DELETE FROM hq2_events"));assert.throws(()=>db.exec("UPDATE hq2_events SET actor='x'"));
+ assert.throws(()=>db.exec("DELETE FROM hq2_events_v4"));assert.throws(()=>db.exec("UPDATE hq2_events_v4 SET actor='x'"));
  assert.equal(a.event.seq,2);db.close();
 });
 test("concurrent writes cannot fork",async()=>{
@@ -63,5 +63,5 @@ test("HTTP fail closed and owner-only data",async()=>{
  assert.equal((await worker.fetch(request("/api/status",{headers:{...auth,origin:"https://bad.example"}}),env)).status,403);
  assert.equal((await worker.fetch(request("/api/record",{method:"POST",headers:{...auth,"content-type":"application/json"},body:" ".repeat(8193)}),env)).status,400);
  await worker.scheduled({scheduledTime:3600000},env);
- assert.equal(db.prepare("SELECT count(*) n FROM hq2_events").get().n,1);db.close();
+ assert.equal(db.prepare("SELECT count(*) n FROM hq2_events_v4").get().n,1);db.close();
 });

@@ -4,7 +4,7 @@ export const page = `<!doctype html><html lang="en"><meta charset="utf-8"><meta 
 <h1>YorpHives HQ2.0</h1><p>Private operational staging · founder access</p><p class="warning">Not production-approved. No AI or recurring jobs are activated by this page.</p>
 <section><h2>Owner access</h2><p>Generate a new private credential only for first-time enrollment. Save it in your password manager and enter it as the HQ2_OWNER_TOKEN secret in Cloudflare. The generator never sends the credential anywhere.</p><label for="token">Owner credential</label><input id="token" type="password" autocomplete="off" spellcheck="false"><button id="generate">Generate private credential</button><button id="show">Show / hide</button><button id="connect">Connect</button><button id="lock">Lock</button><p id="auth" role="status">Locked</p></section>
 <section id="workspace" hidden><h2>Operational status</h2><button id="refresh">Refresh</button><button id="initialize">Initialize empty journal</button><p id="state" role="status"></p><pre id="status">No status loaded.</pre>
-<h2>Evidence and strategic records</h2><label for="kind">Record type</label><select id="kind"><option value="evidence">Evidence observation</option><option value="review">Owner evidence review</option><option value="worker">Deterministic worker</option><option value="hypothesis">Strategic hypothesis</option><option value="critique">Strategic critique</option><option value="lesson">Organizational lesson</option></select><label for="payload">Record data (JSON)</label><textarea id="payload" rows="7" spellcheck="false"></textarea><small>Review the complete content before submitting. Records are append-only; the submission does not execute external actions.</small><br><button id="record">Record</button><pre id="recordResult"></pre>
+<h2>Evidence and strategic records</h2><label for="kind">Record type</label><select id="kind"><option value="evidence">Evidence observation</option><option value="review">Owner evidence review</option><option value="worker">Deterministic worker</option><option value="hypothesis">Strategic hypothesis</option><option value="critique">Strategic critique</option><option value="lesson">Organizational lesson</option><option value="projection">Financial projection</option><option value="cash_entry">Cash entry</option><option value="experiment">Experiment plan</option><option value="experiment_result">Experiment result</option><option value="worker_reduction">Pause worker</option><option value="worker_rollback">Restore worker</option><option value="evolution_candidate">Evolution candidate</option></select><label for="payload">Record data (JSON)</label><textarea id="payload" rows="7" spellcheck="false"></textarea><small>Review the complete content before submitting. Records are append-only; the submission does not execute external actions.</small><br><button id="record">Record</button><pre id="recordResult"></pre>
 <h2>Journal inspection</h2><p>Read a bounded page of private journal records. Page verification is not a complete independently anchored backup.</p><label for="cursor">After event sequence</label><input id="cursor" type="number" min="0" step="1" value="0"><button id="export">Read page</button><pre id="journal"></pre></section>
 <script src="/console.js"></script></html>`;
 export const script = `"use strict";
@@ -16,7 +16,13 @@ const examples={
  worker:{name:"",role:""},
  hypothesis:{title:"",evidence_id:"",counterargument:"",validation:""},
  critique:{hypothesis_id:"",verdict:"consider",rationale:""},
- lesson:{hypothesis_id:"",observation:"",limitations:""}
+ lesson:{hypothesis_id:"",observation:"",limitations:""},
+ projection:{hypothesis_id:"",evidence_id:"",assumptions:{monthly_units:0,price_paise:0,variable_cost_paise:0,monthly_fixed_paise:0,startup_paise:0,opening_cash_paise:0,months:12}},
+ cash_entry:{direction:"in",amount_paise:0,reference:"",evidence_id:""},
+ experiment:{hypothesis_id:"",metric:"",direction:"at_least",threshold:0,protocol:""},
+ experiment_result:{experiment_id:"",observed:0,evidence_id:"",limitations:""},
+ worker_reduction:{worker_id:"",rationale:""},worker_rollback:{reduction_id:"",rationale:""},
+ evolution_candidate:{component:"",artifact_sha256:"",rationale:"",evidence_id:""}
 };
 function lock(){
  epoch++;token="";lastSubmission=null;by("token").value="";by("token").type="password";by("workspace").hidden=true;by("auth").textContent="Locked";
@@ -65,7 +71,8 @@ by("record").onclick=()=>run(async()=>{
  const signature=JSON.stringify([kind,payload]);
  if(!confirm("Append this record to organizational memory?"))return;
  if(!lastSubmission||lastSubmission.signature!==signature)lastSubmission={signature,key:crypto.randomUUID()};
- const result=await request("/api/record","POST",{kind,payload,idempotency_key:lastSubmission.key});
+ const path=["projection","cash_entry","experiment","experiment_result","worker_reduction","worker_rollback","evolution_candidate"].includes(kind)?"/api/business":"/api/record";
+ const result=await request(path,"POST",{kind,payload,idempotency_key:lastSubmission.key});
  by("recordResult").textContent=JSON.stringify(result,null,2);lastSubmission=null;await refresh();
 },"recordResult");
 by("export").onclick=()=>run(async()=>{
