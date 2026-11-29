@@ -7,6 +7,10 @@ import {Intelligence,WorkersAIProvider} from "./intelligence.mjs";
 function intelligence(j,env){return new Intelligence(j,{provider:env.HQ2_AI?new WorkersAIProvider(env.HQ2_AI):null,researchEnabled:env.HQ2_RESEARCH_ENABLED==="true",aiEnabled:env.HQ2_AI_ENABLED==="true",costApproved:env.HQ2_COST_APPROVED==="true"});}
 const headers={"cache-control":"no-store","x-robots-tag":"noindex, nofollow","x-content-type-options":"nosniff","x-frame-options":"DENY","referrer-policy":"no-referrer","cross-origin-resource-policy":"same-origin","content-security-policy":"default-src 'none'; style-src 'unsafe-inline'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"};
 const json=(v,status=200)=>new Response(JSON.stringify(v),{status,headers:{...headers,"content-type":"application/json; charset=utf-8"}});
+async function throttle(env){
+ if(!env.HQ2_RATE_LIMIT)return env.HQ2_REQUIRE_RATE_LIMIT==="true"?503:0;
+ try{const result=await env.HQ2_RATE_LIMIT.limit({key:"hq2-staging-private-api"});return result?.success===true?0:429;}catch{return 503;}
+}
 async function authenticated(req,env){
  if(typeof env.HQ2_OWNER_TOKEN!=="string"||!/^[A-Za-z0-9_-]{43,128}$/.test(env.HQ2_OWNER_TOKEN))return false;
  const auth=req.headers.get("authorization")??"";
@@ -31,6 +35,7 @@ export default {
   if(req.method==="GET"&&p==="/")return new Response(page,{headers:{...headers,"content-type":"text/html; charset=utf-8"}});
   if(req.method==="GET"&&p==="/console.js")return new Response(script,{headers:{...headers,"content-type":"text/javascript; charset=utf-8"}});
   if(!p.startsWith("/api/"))return json({error:"not found"},404);
+  const limited=await throttle(env);if(limited)return json({error:limited===429?"Request rate exceeded":"Rate limiter unavailable"},limited);
   if(req.headers.get("sec-fetch-site")==="cross-site"||(req.headers.has("origin")&&req.headers.get("origin")!==url.origin))return json({error:"cross-origin refused"},403);
   if(p==="/api/reviewer/attest"&&req.method==="POST"){
    if(!env.HQ2_DB||!env.HQ2_OWNER_TOKEN)return json({error:"review service unavailable"},503);
@@ -45,7 +50,11 @@ export default {
   if(!env.HQ2_DB)return json({error:"database binding unavailable"},503);
   const j=new Journal(new D1Storage(env.HQ2_DB));
   try{
-   if(req.method==="GET"&&p==="/api/status")return json(await j.status());
+   if(req.method==="GET"&&p==="/api/status")return json({...await j.status(),deployment:{rate_limit_required:env.HQ2_REQUIRE_RATE_LIMIT==="true",rate_limit_bound:!!env.HQ2_RATE_LIMIT,scheduling_enabled:env.HQ2_SCHEDULE_ENABLED==="true",research_enabled:env.HQ2_RESEARCH_ENABLED==="true",ai_enabled:env.HQ2_AI_ENABLED==="true",ai_bound:!!env.HQ2_AI,cost_approved:env.HQ2_COST_APPROVED==="true"}});
+   if(req.method==="POST"&&p==="/api/tick"){
+    if(env.HQ2_SCHEDULE_ENABLED!=="true"||env.HQ2_COST_APPROVED!=="true")throw new DomainError("schedule deployment gate closed");
+    return json(await j.tick(Math.floor(Date.now()/3600000)*3600000));
+   }
    if(req.method==="GET"&&p==="/api/export")return json(await j.exportPage(Number(url.searchParams.get("after")??0),Number(url.searchParams.get("limit")??16)));
    if(req.method==="POST"&&p==="/api/init")return json(await j.initialize());
    if(req.method==="POST"&&p==="/api/reviewer/enroll"){const b=exact(await input(req),["payload","idempotency_key"]);return json(await enroll(j,b.payload,b.idempotency_key,env.HQ2_OWNER_TOKEN));}
