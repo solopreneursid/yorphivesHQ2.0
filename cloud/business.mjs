@@ -39,10 +39,10 @@ export async function business(j,kind,raw,key){
  case "cash_entry":{
   exact(raw,["direction","amount_paise","reference","evidence_id"]);
   if(!["in","out"].includes(raw.direction))throw new DomainError("invalid direction");
-  number(raw.amount_paise,1,1000000000000);str(raw.reference,120);
+  number(raw.amount_paise,1,1000000000000);if(str(raw.reference,120)!==raw.reference)throw new DomainError("transaction reference must not have surrounding whitespace");
   // One evidence receipt per direction/reference pair is insufficient for bank verification.
   const prior=await s.byKind("cash_entry",128);
-  if(prior.length>=128||prior.some(r=>data(r).input.reference===raw.reference))throw new DomainError("duplicate reference or cash capacity");
+  if(prior.length>=128||prior.some(r=>data(r).input.reference.trim()===raw.reference))throw new DomainError("duplicate reference or cash capacity");
   computed={...await reviewed(s,raw.evidence_id),bank_reconciled:false};break;
  }
  case "experiment":{

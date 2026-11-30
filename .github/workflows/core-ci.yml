@@ -41,6 +41,8 @@ jobs:
         run: python3 -m unittest discover -s tests -v
       - name: Verify cloud runtime with real SQLite
         run: node --experimental-sqlite --test cloud/test/*.test.mjs
+      - name: Founder browser acceptance on isolated SQLite runtime
+        run: node --experimental-sqlite cloud/test/browser-acceptance.mjs
   hosted-smoke:
     runs-on: ubuntu-latest
     timeout-minutes: 2
@@ -58,6 +60,10 @@ jobs:
           test "$code" = 401
           curl --fail --silent --show-error --max-time 15 "$base/" -o /tmp/hq2-console.html
           grep -q 'YorpHives HQ2' /tmp/hq2-console.html
+          curl --fail --silent --show-error --max-time 15 "$base/app" -o /tmp/hq2-app.html
+          grep -q 'Founder command centre' /tmp/hq2-app.html
+          code=$(curl --silent --show-error --max-time 15 -o /dev/null -w '%{http_code}' "$base/api/founder/records")
+          test "$code" = 401
       - name: Bounded independent probe of the two authorized public endpoints
         if: github.event_name == 'workflow_dispatch'
         continue-on-error: true
