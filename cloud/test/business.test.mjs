@@ -4,7 +4,7 @@ import {readFileSync} from "node:fs";
 import {DatabaseSync} from "node:sqlite";
 import {D1Storage} from "../d1.mjs";
 import {Journal,DomainError,Conflict} from "../core.mjs";
-import {business,project} from "../business.mjs";
+import {business,project,reconcile} from "../business.mjs";
 const schema=readFileSync(new URL("../schema.sql",import.meta.url),"utf8");
 async function fixture(t){
  const db=new DatabaseSync(":memory:");t.after(()=>db.close());db.exec(schema);
@@ -49,4 +49,20 @@ test("evolution candidate has no execution authority",async t=>{
  const j=await fixture(t),e=await accepted(j,"e");
  const r=await business(j,"evolution_candidate",{component:"runtime",artifact_sha256:"a".repeat(64),rationale:"fixture",evidence_id:e},"c");
  assert.equal(JSON.parse(r.event.payload).execution_authorized,false);
+});
+
+test("owner statement comparison matches references, amounts, direction and active review",async t=>{
+ const j=await fixture(t),e=await accepted(j,"e");
+ const entry={direction:"in",amount_paise:200,reference:"receipt-1",evidence_id:e};
+ await business(j,"cash_entry",entry,"cash");
+ const head=await j.storage.head(),raw={head_hash:head.hash,from_seq:1,to_seq:head.seq,statement:[{reference:"receipt-1",direction:"in",amount_paise:200}]};
+ const report=await reconcile(j,raw);
+ assert.equal(report.exact_match,true);assert.equal(report.bank_verified,false);assert.equal(report.recorded,false);
+ const mismatch=await reconcile(j,{...raw,statement:[{reference:"receipt-1",direction:"out",amount_paise:200}]});
+ assert.equal(mismatch.exact_match,false);assert.equal(mismatch.mismatched.length,1);assert.equal(mismatch.difference_paise,400);
+ await assert.rejects(reconcile(j,{...raw,statement:[...raw.statement,...raw.statement]}),DomainError);
+ await j.add("review",{evidence_id:e,verdict:"rejected",rationale:"reassessment"},"revoke");
+ await assert.rejects(reconcile(j,raw),Conflict);
+ const next=await j.storage.head(),invalid=await reconcile(j,{...raw,head_hash:next.hash,to_seq:next.seq});
+ assert.equal(invalid.exact_match,false);assert.deepEqual(invalid.review_invalid,["receipt-1"]);
 });

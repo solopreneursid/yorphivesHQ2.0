@@ -40,3 +40,25 @@ export async function backupStatus(bucket){
  const current=await jsonObject(bucket,CURSOR,2048);
  return current?{state:"checkpoint_present",...current.data,independent_provider:false}:{state:"not_started",independent_provider:false};
 }
+
+// Read-only reconstruction. The caller must supply a head independently retained
+// outside this bucket. Run in a bounded offline process, not the request handler.
+export async function recoverArchive(bucket,anchor){
+ if(!anchor||!Number.isSafeInteger(anchor.seq)||anchor.seq<1||anchor.seq>MAX_EVENTS||!digest(anchor.head_hash))throw new DomainError("independent backup anchor required");
+ let seq=anchor.seq,hash=anchor.head_hash,expected=key(seq,hash),pages=[],total=0,bytes=0;
+ while(seq){
+  const object=await jsonObject(bucket,expected,262144);
+  if(!object)throw new DomainError("backup segment missing");
+  const s=object.data;
+  if(s.format!=="cloud-journal-v4"||!Array.isArray(s.rows)||s.rows.length<1||s.rows.length>16||s.head_hash!==hash||!Number.isSafeInteger(s.after)||s.after!==seq-s.rows.length||!digest(s.previous_hash)||s.previous_segment!==(s.after?key(s.after,s.previous_hash):null))throw new DomainError("invalid segment linkage");
+  const proof=await verify(s.rows,s.previous_hash,s.after+1);
+  if(proof.events!==seq||proof.head_hash!==hash)throw new DomainError("segment integrity mismatch");
+  pages.push(s.rows);total+=s.rows.length;bytes+=new TextEncoder().encode(canonical(s)).length;
+  if(total>MAX_EVENTS||bytes>256*1024*1024)throw new DomainError("archive capacity exceeded");
+  seq=s.after;hash=s.previous_hash;expected=s.previous_segment;
+ }
+ if(hash!==ZERO||total!==anchor.seq)throw new DomainError("archive does not reach genesis");
+ const rows=pages.reverse().flat(),proof=await verify(rows);
+ if(proof.head_hash!==anchor.head_hash)throw new DomainError("archive anchor mismatch");
+ return {format:"cloud-journal-v4",rows,head_hash:anchor.head_hash};
+}
