@@ -1,4 +1,5 @@
 import {SOURCES} from "./catalog.mjs";
+import {freshObservation} from "./organization.mjs";
 import {DomainError,Conflict,acceptedReview} from "./core.mjs";
 const read=r=>r?JSON.parse(r.payload):null;
 function point(period,value,source){
@@ -49,10 +50,10 @@ export async function intelligenceReport(j){
   const finish=await s.latestFor("research_finished","source_id",id);
   const p=read(evidence),enabled=read(policy)?.enabled===true;
   const review=evidence?await s.latestFor("review","evidence_id",evidence.event_id):null;
-  const fresh=!!p&&Number.isFinite(Date.parse(p.retrieved_at))&&now-Date.parse(p.retrieved_at)>=0&&now-Date.parse(p.retrieved_at)<=30*86400000;
+  const fresh=freshObservation(evidence,finish,now);
   const signal=p?.signal;
   const accepted=await acceptedReview(s,review);
-  sources.push({source_id:id,publisher:source.publisher,origin:source.origin,terms:source.terms,attribution:source.attribution,enabled,last_collection:read(finish)?.state??"not_attempted",last_reason:read(finish)?.reason??null,evidence_id:evidence?.event_id??null,fresh,reviewed:accepted,signal:signal??null});
+  sources.push({source_id:id,publisher:source.publisher,origin:source.origin,terms:source.terms,attribution:source.attribution,enabled,last_collection:read(finish)?.state??"not_attempted",last_reason:read(finish)?.reason??null,last_failure_type:read(finish)?.failure_type??null,evidence_id:evidence?.event_id??null,fresh,reviewed:accepted,signal:signal??null});
   if(!enabled||!fresh||!signal||signal.metric!==source.metric||signal.publisher!==source.publisher)continue;
   signals.push({id,signal});
   if(signal.points.length<2)continue;
