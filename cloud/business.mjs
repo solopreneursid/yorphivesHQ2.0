@@ -1,5 +1,5 @@
 // Bounded record-only financial, experimental and adaptive governance.
-import {DomainError,Conflict,exact,ref,str,acceptedReview,canonical} from "./core.mjs";
+import {DomainError,Conflict,exact,ref,str,acceptedReview,canonical,sha} from "./core.mjs";
 const data=r=>JSON.parse(r.payload);
 const number=(n,min,max)=>{if(!Number.isSafeInteger(n)||n<min||n>max)throw new DomainError("invalid integer");return n;};
 const hash=v=>{if(typeof v!=="string"||!/^[a-f0-9]{64}$/.test(v))throw new DomainError("invalid SHA-256");return v;};
@@ -83,4 +83,40 @@ export async function business(j,kind,raw,key){
  default:throw new DomainError("unsupported business operation");
  }
  return j.record(kind,{input:raw,...computed,authorization:computed.authorization??"none"},key,"owner",head.hash);
+}
+
+// Comparison of a founder-supplied statement, not a bank attestation.
+export async function reconcile(j,raw){
+ exact(raw,["head_hash","from_seq","to_seq","statement"]);
+ const s=j.storage,head=await s.head();
+ if(!head||hash(raw.head_hash)!==head.hash)throw new Conflict("journal head changed; refresh");
+ const from=number(raw.from_seq,1,head.seq),to=number(raw.to_seq,from,head.seq);
+ if(!Array.isArray(raw.statement)||raw.statement.length>128)throw new DomainError("statement exceeds 128 entries");
+ const expected=new Map();
+ for(const item of raw.statement){
+  exact(item,["reference","direction","amount_paise"]);
+  const reference=str(item.reference,120);
+  if(reference!==item.reference||expected.has(reference)||!["in","out"].includes(item.direction))throw new DomainError("invalid or duplicate statement reference");
+  number(item.amount_paise,1,1000000000000);expected.set(reference,item);
+ }
+ const cash=await s.byKind("cash_entry",128),matched=[],mismatched=[],ledger_only=[],review_invalid=[];
+ let ledger_net=0,statement_net=0;
+ for(const item of expected.values())statement_net+=(item.direction==="in"?1:-1)*item.amount_paise;
+ for(const row of cash){
+  if(row.seq<from||row.seq>to)continue;
+  const p=data(row),item=p.input;
+  ledger_net+=(item.direction==="in"?1:-1)*item.amount_paise;
+  const review=await s.latestFor("review","evidence_id",p.evidence_id);
+  if(review?.event_id!==p.review_id||!await acceptedReview(s,review))review_invalid.push(item.reference);
+  const actual=expected.get(item.reference);
+  if(!actual)ledger_only.push(item.reference);
+  else{
+   expected.delete(item.reference);
+   if(actual.direction===item.direction&&actual.amount_paise===item.amount_paise)matched.push(item.reference);
+   else mismatched.push({reference:item.reference,ledger_direction:item.direction,ledger_amount_paise:item.amount_paise,statement_direction:actual.direction,statement_amount_paise:actual.amount_paise});
+  }
+ }
+ const statement_only=[...expected.keys()];
+ if((await s.head())?.hash!==head.hash)throw new Conflict("journal changed during comparison");
+ return {head_hash:head.hash,scope:{from_seq:from,to_seq:to},statement_sha256:await sha(canonical(raw.statement)),ledger_net_paise:ledger_net,statement_net_paise:statement_net,difference_paise:ledger_net-statement_net,matched,mismatched,ledger_only,statement_only,review_invalid,exact_match:mismatched.length===0&&ledger_only.length===0&&statement_only.length===0&&review_invalid.length===0,statement_origin:"owner_supplied",bank_verified:false,recorded:false};
 }
