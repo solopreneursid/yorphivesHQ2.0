@@ -6,6 +6,8 @@ import {issueSession,sessionValid,revokeSession,clearSessionCookie,readSessionCo
 import {backupStep,backupStatus} from "./backup.mjs";
 import {intelligenceReport} from "./signals.mjs";
 import {page,script} from "./console.mjs";
+import {loginPage,appPage,founderScript} from "./founder.mjs";
+import {founderRecords} from "./founder-records.mjs";
 import {enroll,revoke,attest} from "./reviewers.mjs";
 import {Intelligence,WorkersAIProvider} from "./intelligence.mjs";
 function intelligence(j,env){return new Intelligence(j,{provider:env.HQ2_AI?new WorkersAIProvider(env.HQ2_AI):null,researchEnabled:env.HQ2_RESEARCH_ENABLED==="true",aiEnabled:env.HQ2_AI_ENABLED==="true",costApproved:env.HQ2_COST_APPROVED==="true"});}
@@ -36,7 +38,10 @@ export default {
  async fetch(req,env){
   const url=new URL(req.url),p=url.pathname;
   if(req.method==="GET"&&p==="/health")return json({service:"hq2",release:RELEASE,mode:"cloud_runtime",status:"endpoint_available",operational_readiness_verified:false});
-  if(req.method==="GET"&&p==="/")return new Response(page,{headers:{...headers,"content-type":"text/html; charset=utf-8"}});
+  if(req.method==="GET"&&(p==="/"||p==="/login"))return new Response(loginPage,{headers:{...headers,"content-type":"text/html; charset=utf-8"}});
+  if(req.method==="GET"&&p==="/app")return new Response(appPage,{headers:{...headers,"content-type":"text/html; charset=utf-8"}});
+  if(req.method==="GET"&&p==="/founder.js")return new Response(founderScript,{headers:{...headers,"content-type":"text/javascript; charset=utf-8"}});
+  if(req.method==="GET"&&p==="/advanced")return new Response(page,{headers:{...headers,"content-type":"text/html; charset=utf-8"}});
   if(req.method==="GET"&&p==="/console.js")return new Response(script,{headers:{...headers,"content-type":"text/javascript; charset=utf-8"}});
   if(!p.startsWith("/api/"))return json({error:"not found"},404);
   const limited=await throttle(env);if(limited)return json({error:limited===429?"Request rate exceeded":"Rate limiter unavailable"},limited);
@@ -70,6 +75,7 @@ export default {
    if(!env.HQ2_DB)return json({error:"database binding unavailable"},503);
    const j=new Journal(new D1Storage(env.HQ2_DB));
    if(req.method==="GET"&&p==="/api/status")return json({...await j.status(),deployment:{rate_limit_required:env.HQ2_REQUIRE_RATE_LIMIT==="true",rate_limit_bound:!!env.HQ2_RATE_LIMIT,scheduling_enabled:env.HQ2_SCHEDULE_ENABLED==="true",research_enabled:env.HQ2_RESEARCH_ENABLED==="true",ai_enabled:env.HQ2_AI_ENABLED==="true",ai_bound:!!env.HQ2_AI,cost_approved:env.HQ2_COST_APPROVED==="true"}});
+   if(req.method==="GET"&&p==="/api/founder/records")return json(await founderRecords(j));
    if(req.method==="GET"&&p==="/api/intelligence/report")return json(await intelligenceReport(j));
    if(req.method==="GET"&&p==="/api/backup/status"){if(!env.HQ2_BACKUP)return json({state:"not_bound"});return json(await backupStatus(env.HQ2_BACKUP));}
    if(req.method==="POST"&&p==="/api/backup"){if(!env.HQ2_BACKUP||env.HQ2_BACKUP_ENABLED!=="true")throw new DomainError("backup gate closed");return json(await backupStep(j,env.HQ2_BACKUP));}
