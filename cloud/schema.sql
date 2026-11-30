@@ -25,3 +25,10 @@ END;
 CREATE INDEX IF NOT EXISTS hq2_v4_kind_seq ON hq2_events_v4(kind,seq);
 CREATE INDEX IF NOT EXISTS hq2_v4_actor_kind_ts ON hq2_events_v4(actor,kind,ts);
 CREATE INDEX IF NOT EXISTS hq2_v4_kind_ts ON hq2_events_v4(kind,ts);
+
+-- Mutable authentication metadata, separate from immutable organizational events.
+CREATE TABLE IF NOT EXISTS hq2_owner_sessions_v1(
+ digest TEXT PRIMARY KEY CHECK(length(digest)=64),
+ expires_ms INTEGER NOT NULL CHECK(expires_ms>0)
+);
+CREATE INDEX IF NOT EXISTS hq2_owner_sessions_expiry ON hq2_owner_sessions_v1(expires_ms);
