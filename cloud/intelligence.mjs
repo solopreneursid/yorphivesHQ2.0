@@ -1,5 +1,6 @@
 import {SOURCES,MODEL} from "./catalog.mjs";
 import {normalize} from "./signals.mjs";
+import {freshObservation} from "./organization.mjs";
 import {DomainError,Conflict,exact,str,ref,sha,acceptedReview,MAX_EVENTS,canonical} from "./core.mjs";
 const DAY=86400000,MAX_BYTES=32768,MAX_DAILY=4;
 const CASES=Object.freeze({arithmetic:["Return only the integer: 17 + 26","43"],extraction:["Text: The trial included 18 participants. Return only the participant count.","18"],unknown:["Text: A product launched in June. Return UNKNOWN if annual revenue is not stated. Return only the answer.","UNKNOWN"]});
@@ -9,6 +10,10 @@ async function gate(j,kind,field,id){
  const r=field?await j.storage.latestFor(kind,field,id):await j.storage.latest(kind);
  if(!r||!payload(r).enabled)throw new DomainError("owner opt-in required");
  return r;
+}
+async function checkSchedule(j,scheduleId){
+ if(scheduleId===undefined)return;
+ if((await gate(j,"schedule")).event_id!==scheduleId)throw new DomainError("schedule authorization changed");
 }
 async function reserve(j,kind,p,key,head){
  if(!head)throw new DomainError("initialize first");
@@ -47,9 +52,10 @@ export class Intelligence{
  constructor(j,{fetcher=(url,options)=>globalThis.fetch(url,options),provider=null,researchEnabled=false,aiEnabled=false,costApproved=false}={}){
   Object.assign(this,{j,fetcher,provider,researchEnabled,aiEnabled,costApproved});
  }
- async collect(source_id,request_id){
+ async collect(source_id,request_id,scheduleId=undefined){
   if(!this.costApproved||!this.researchEnabled||typeof source_id!=="string"||!Object.hasOwn(SOURCES,source_id))throw new DomainError("research deployment gate closed");
   const j=this.j,head=await j.storage.head(),policy=await gate(j,"research_policy","source_id",source_id);
+  await checkSchedule(j,scheduleId);
   const last=await j.storage.latestFor("research_reserved","source_id",source_id);
   if(last&&Date.now()<await dueAt(j.storage,source_id,last))throw new DomainError("source cooldown");
   const reserved=await reserve(j,"research_reserved",{source_id,policy_id:policy.event_id},"research:"+keyOk(request_id),head);
@@ -60,6 +66,7 @@ export class Intelligence{
    const response=await fetcher(SOURCES[source_id].url,{method:"GET",redirect:"manual",headers:{accept:"application/json"},signal:controller.signal});
    if(!response.ok){stage="http_"+response.status;throw new DomainError("source HTTP error");}
    stage="response_validation";const body=await readBounded(response,source_id),currentHead=await j.storage.head();stage="authorization_or_write";
+   await checkSchedule(j,scheduleId);
    if((await gate(j,"research_policy","source_id",source_id)).event_id!==policy.event_id)throw new DomainError("authorization changed");
    const prior=await j.storage.latestFor("collected_evidence","source_id",source_id);
    if(prior&&payload(prior).signal_sha256===body.signal_sha256)outcome={...outcome,state:"duplicate",evidence_id:prior.event_id,signal_sha256:body.signal_sha256};
@@ -82,9 +89,10 @@ export class Intelligence{
   }
   return Object.keys(CASES).every(k=>passed.has(k));
  }
- async infer(mode,target,request_id){
+ async infer(mode,target,request_id,scheduleId=undefined){
   if(!this.costApproved||!this.aiEnabled||!this.provider)throw new DomainError("managed AI deployment gate closed");
   const j=this.j,head=await j.storage.head(),policy=await gate(j,"ai_policy");
+  await checkSchedule(j,scheduleId);
   let prompt,review=null,evidence=null,sourcePolicy=null;
   if(mode==="qualification"){
    if(typeof target!=="string"||!Object.hasOwn(CASES,target))throw new DomainError("unknown qualification case");
@@ -93,8 +101,8 @@ export class Intelligence{
    if(!await this.qualified(policy))throw new DomainError("fresh model qualification required");
    evidence=await j.storage.byId(ref(target));
    if(evidence?.kind!=="collected_evidence")throw new DomainError("only collected public evidence allowed");
-   const e=payload(evidence),age=Date.now()-Date.parse(e.retrieved_at);
-   if(!Object.hasOwn(SOURCES,e.source_id)||e.source!==SOURCES[e.source_id].url||!Number.isFinite(age)||age<0||age>30*DAY)throw new DomainError("source provenance or freshness invalid");
+   const e=payload(evidence),finish=Object.hasOwn(SOURCES,e.source_id)?await j.storage.latestFor("research_finished","source_id",e.source_id):null;
+   if(!Object.hasOwn(SOURCES,e.source_id)||e.source!==SOURCES[e.source_id].url||!freshObservation(evidence,finish,Date.now()))throw new DomainError("source provenance or freshness invalid");
    sourcePolicy=await gate(j,"research_policy","source_id",e.source_id);
    review=await j.storage.latestFor("review","evidence_id",target);
    if(!await acceptedReview(j.storage,review))throw new DomainError("accepted owner review required");
@@ -107,6 +115,7 @@ export class Intelligence{
   if(mode==="qualification")result.case_id=target;
   try{
    const answer=await this.provider.complete(prompt);finalHead=(await j.storage.head()).hash;
+   await checkSchedule(j,scheduleId);
    if((await gate(j,"ai_policy")).event_id!==policy.event_id)throw new DomainError("AI authorization changed");
    if(mode==="qualification")result={...result,passed:answer===CASES[target][1],state:"qualification_recorded"};
    else{
@@ -120,20 +129,23 @@ export class Intelligence{
   const done=await j.record("ai_finished",result,"finish:"+reserved.event_id,"intelligence",finalHead);
   return {...result,draft_id:result.state==="draft_recorded"?done.event.event_id:null};
  }
- async researchCycle(slot){
+ async researchCycle(slot,scheduleId=undefined){
   if(!this.costApproved||!this.researchEnabled)return {state:"disabled"};
+  const prefix="research:cron-"+String(slot)+"-";
+  if((await this.j.storage.byKind("research_reserved",8)).some(r=>r.idempotency_key.startsWith(prefix)))return {state:"slot_already_reserved"};
   const ids=Object.keys(SOURCES),candidates=[];
   for(const id of ids){const p=await this.j.storage.latestFor("research_policy","source_id",id);if(!payload(p)?.enabled)continue;const last=await this.j.storage.latestFor("research_reserved","source_id",id),at=last?Date.parse(last.ts):0;if(Date.now()>=await dueAt(this.j.storage,id,last))candidates.push({id,at});}
   candidates.sort((a,b)=>a.at-b.at||a.id.localeCompare(b.id));
   if(!candidates.length)return {state:"no_due_source"};
   const id=candidates[0].id;
-  try{return await this.collect(id,"cron-"+String(slot)+"-"+id);}catch(e){if(e instanceof DomainError||e instanceof Conflict)return {state:"deferred"};throw e;}
+  try{return await this.collect(id,"cron-"+String(slot)+"-research",scheduleId);}catch(e){if(e instanceof DomainError||e instanceof Conflict)return {state:"deferred"};throw e;}
  }
- async aiCycle(slot){
+ async aiCycle(slot,scheduleId=undefined){
   if(!this.costApproved||!this.aiEnabled||!this.provider)return {state:"disabled"};
   const j=this.j,policy=await j.storage.latest("ai_policy");
   if(!policy||!payload(policy).enabled)return {state:"disabled"};
   const day=new Date(slot).toISOString().slice(0,10),prefix="auto-"+String(slot);
+  if((await j.storage.byKind("ai_reserved",8)).some(r=>r.idempotency_key.startsWith("ai:"+prefix+"-")))return {state:"slot_already_reserved"};
   try{
    if(!await this.qualified(policy)){
     const recent=await j.storage.byKind("ai_finished",64),reservations=await j.storage.byKind("ai_reserved",64);
@@ -141,7 +153,7 @@ export class Intelligence{
      const last=recent.find(r=>{const p=payload(r);return p.policy_id===policy.event_id&&p.model===MODEL&&p.case_id===name;});
      if(last&&payload(last).passed&&Date.now()-Date.parse(last.ts)<7*DAY)continue;
      if(reservations.some(r=>{const p=payload(r);return p.policy_id===policy.event_id&&p.mode==="qualification"&&p.target===name&&r.ts.startsWith(day);}))continue;
-     return await this.infer("qualification",name,prefix+"-"+name);
+     return await this.infer("qualification",name,prefix+"-inference",scheduleId);
     }
     return {state:"qualification_deferred"};
    }
@@ -154,14 +166,14 @@ export class Intelligence{
     const last=await j.storage.latestFor("ai_finished","evidence_id",row.event_id);
     if(payload(last)?.review_id===review.event_id&&payload(last)?.policy_id===policy.event_id&&payload(last)?.state==="draft_recorded")continue;
     if(reservations.some(r=>{const p=payload(r);return p.mode==="draft"&&p.target===row.event_id&&r.ts.startsWith(day);}))continue;
-    const age=Date.now()-Date.parse(e.retrieved_at);if(!Number.isFinite(age)||age<0||age>30*DAY)continue;
-    return await this.infer("draft",row.event_id,prefix+"-"+row.event_id);
+    if(!Object.hasOwn(SOURCES,e.source_id)||!freshObservation(row,await j.storage.latestFor("research_finished","source_id",e.source_id),Date.now()))continue;
+    return await this.infer("draft",row.event_id,prefix+"-inference",scheduleId);
    }
    return {state:"no_reviewed_candidate"};
   }catch(e){if(e instanceof DomainError||e instanceof Conflict)return {state:"deferred"};throw e;}
  }
- async cycle(slot){
-  const research=await this.researchCycle(slot),ai=await this.aiCycle(slot);
+ async cycle(slot,scheduleId=undefined){
+  const research=await this.researchCycle(slot,scheduleId),ai=await this.aiCycle(slot,scheduleId);
   return {research,ai};
  }
 }

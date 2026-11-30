@@ -19,6 +19,9 @@ export async function buildBriefing(storage,head,now,reviewAccepted){
   return {id,enabled,valid,evidence,finish:finished,state:f?.state??"not_attempted",signal:valid?p.signal:null,reviewed:valid&&await reviewAccepted(storage,review)};
  }));
  const [cash,experiment,candidate,ai]=await Promise.all([storage.latest("cash_entry"),storage.latest("experiment_result"),storage.latest("evolution_candidate"),storage.latest("ai_policy")]);
+ const ep=read(experiment),er=ep?.evidence_id?await storage.latestFor("review","evidence_id",ep.evidence_id):null;
+ const outcomeCurrent=!!ep&&er?.event_id===ep.review_id&&await reviewAccepted(storage,er);
+ const learning=outcomeCurrent?(ep.threshold_met?"Recorded threshold met; replicate before expanding.":"Recorded threshold missed; reassess the hypothesis before investing.") :experiment?"Experimental outcome needs a current supporting review.":"No experimental result recorded.";
  const enabled=sources.filter(x=>x.enabled),valid=sources.filter(x=>x.valid),failed=enabled.filter(x=>x.state==="failed_or_discarded"),tech=valid.filter(x=>["worldbank-internet","worldbank-broadband","worldbank-secure-servers"].includes(x.id));
  const roles=[],priorities=[],opportunities=[];
  const role=(id,state,summary,refs=[])=>roles.push({id,state,summary,refs:refs.filter(Boolean).slice(0,5)});
@@ -43,13 +46,14 @@ export async function buildBriefing(storage,head,now,reviewAccepted){
  role("competition","waiting","No verified competitor or segment-specific research pipeline is available; no competitive advantage claimed.");
  role("finance",cash?"completed":"waiting",cash?"Cash records exist; commercial viability and bank balances remain unverified.":"No recorded cash movements; profitability cannot be inferred.",[cash?.event_id]);
  role("critic","completed",valid.length?"Macro observations cannot establish causation, market demand or willingness to pay. Independent corroboration is still required.":"No fresh validated observations; strategic conclusions are premature.",valid.map(x=>x.evidence.event_id));
- role("experiment",opportunities.length||experiment?"completed":"waiting",opportunities.length?"Desk-research validation sequence prepared for the highest-evidence questions; no external experiment executed.":experiment?"An experimental result exists; current evidence review is required before interpreting it.":"No evidence-bound question or experimental result yet.",[...opportunities.map(x=>x.evidence_id),experiment?.event_id]);
+ role("experiment",opportunities.length||experiment?"completed":"waiting",experiment?learning:opportunities.length?"Desk-research validation sequence prepared; no external experiment executed.":"No evidence-bound question or experimental result yet.",[...opportunities.map(x=>x.evidence_id),experiment?.event_id]);
  role("risk","completed","External execution and spending authority remain disabled; managed inference requires separate authorization and deployment controls.",[ai?.event_id]);
  role("evolution",failed.length||candidate?"completed":"waiting",failed.length?"Investigate source transport and response diagnostics before changing adapters. This is a repair recommendation, not a validated deployment.":candidate?"An evolution candidate exists; independent release gates still required.":"No new repair evidence or evolution candidate.",[...failed.map(x=>x.finish?.event_id),candidate?.event_id]);
  role("memory","completed","Journal contains "+head.seq+" immutable records. No deletion or autonomous rollover authorized.");
  if(failed.length)priority("repair","Resolve research acquisition failures","Inspect safe failure diagnostics; retry within the bounded source quota.",failed.map(x=>x.finish?.event_id));
  if(!valid.length)priority("collect","Collect first validated public observations","No strategic recommendation is supported yet.");
  if(opportunities.length)priority("validate","Investigate the strongest research questions","Ranked by evidence checks, not by commercial attractiveness. Direct customer evidence is missing.",opportunities.map(x=>x.evidence_id));
+ if(experiment)priority("learning","Review the experimental outcome",learning,[experiment.event_id]);
  if(!read(ai)?.enabled)priority("ai","Keep AI activation separate","Managed inference requires explicit opt-in and a verified cost policy.");
  if(head.seq>=16000)priority("memory","Prepare memory rollover","Preserve history and test recovery before expanding capacity.");
  return {version:1,basis_seq:head.seq,basis_hash:head.hash,mode:"deterministic_specialist_analysis",roles,priorities,opportunities,authorization:"none",external_spend_paise:0};

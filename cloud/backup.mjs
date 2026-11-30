@@ -62,3 +62,16 @@ export async function recoverArchive(bucket,anchor){
  if(proof.head_hash!==anchor.head_hash)throw new DomainError("archive anchor mismatch");
  return {format:"cloud-journal-v4",rows,head_hash:anchor.head_hash};
 }
+
+export async function verifyLatestBackup(j,bucket){
+ const checkpoint=await backupStatus(bucket);
+ if(checkpoint.state!=="checkpoint_present")return {...checkpoint,latest_segment_verified:false};
+ const {seq,head_hash,segment}=checkpoint,head=await j.storage.head();
+ if(!head||!Number.isSafeInteger(seq)||seq<1||seq>head.seq||!digest(head_hash)||segment!==key(seq,head_hash))throw new DomainError("invalid checkpoint");
+ const o=await jsonObject(bucket,segment,262144);if(!o)throw new DomainError("checkpoint segment missing");
+ const s=o.data;
+ if(s.format!=="cloud-journal-v4"||!Array.isArray(s.rows)||s.rows.length<1||s.rows.length>16||s.after!==seq-s.rows.length||s.head_hash!==head_hash||!digest(s.previous_hash)||s.previous_segment!==(s.after?key(s.after,s.previous_hash):null))throw new DomainError("segment linkage invalid");
+ const proof=await verify(s.rows,s.previous_hash,s.after+1);
+ if(proof.events!==seq||proof.head_hash!==head_hash||(await j.storage.at(seq))?.hash!==head_hash||(s.after?(await j.storage.at(s.after))?.hash!==s.previous_hash:s.previous_hash!==ZERO))throw new DomainError("backup diverges from journal");
+ return {...checkpoint,latest_segment_verified:true,lag_events:head.seq-seq,full_archive_verified:false};
+}
