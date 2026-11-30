@@ -18,7 +18,7 @@ export async function backupStep(j,bucket){
   if(row?.hash!==old.head_hash)throw new DomainError("backup checkpoint diverges from journal");
  }
  if(old.seq===head.seq)return {state:"current",seq:old.seq,head_hash:old.head_hash};
- const rows=await j.storage.rows(old.seq,Math.min(16,head.seq-old.seq));
+ const rows=(await j.storage.rows(old.seq,Math.min(16,head.seq-old.seq))).map(row=>({...row}));
  if(!rows.length)throw new DomainError("journal page missing");
  const proof=await verify(rows,old.head_hash,old.seq+1);
  const segment={format:"cloud-journal-v4",after:old.seq,previous_hash:old.head_hash,previous_segment:old.segment,rows,head_hash:proof.head_hash};
