@@ -1,13 +1,16 @@
 // No external scripts, cookies, persistent browser storage or credential logging.
+import {validOwnerPassword,ownerAuthorization} from "./auth.mjs";
 export const page = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>YorpHives HQ2 — Staging</title><style>
 :root{color-scheme:dark;font:16px system-ui;background:#0e1721;color:#eaf1f7}body{max-width:920px;margin:32px auto;padding:0 20px}h1{margin-bottom:6px}p{line-height:1.5;color:#bdcbd6}section{background:#172432;border:1px solid #344859;border-radius:10px;padding:18px;margin:20px 0}label{display:block;margin:10px 0 4px}input,textarea,select,button{font:inherit;padding:10px;border:1px solid #567084;border-radius:5px;background:#0e1721;color:#fff;box-sizing:border-box}input,textarea,select{width:100%}button{cursor:pointer;background:#255873;margin:8px 8px 0 0}button:disabled{opacity:.5;cursor:not-allowed}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#0e1721;padding:16px;border-radius:6px;max-height:420px;overflow:auto}small{color:#b0c0ce}.warning{color:#f6d49b}fieldset{border:0;padding:0;margin:0} [hidden]{display:none!important}</style>
 <h1>YorpHives HQ2.0</h1><p>Private operational staging · founder access</p><p class="warning">Not production-approved. No AI or recurring jobs are activated by this page.</p>
-<section><h2>Owner access</h2><p>Generate a new private credential only for first-time enrollment. Save it in your password manager and enter it as the HQ2_OWNER_TOKEN secret in Cloudflare. The generator never sends the credential anywhere.</p><label for="token">Owner credential</label><input id="token" type="password" autocomplete="off" spellcheck="false"><button id="generate">Generate private credential</button><button id="show">Show / hide</button><button id="connect">Connect</button><button id="lock">Lock</button><p id="auth" role="status">Locked</p></section>
+<section><h2>Owner access</h2><p>Use the owner password already saved as HQ2_OWNER_TOKEN in Cloudflare (10–128 characters; special characters and spaces supported). A unique password of at least 15 characters is recommended. Generate a private credential only if you intend to replace the enrolled secret. The generator never sends it anywhere.</p><label for="token">Owner password</label><input id="token" type="password" autocomplete="current-password" spellcheck="false"><button id="generate">Generate private credential</button><button id="show">Show / hide</button><button id="connect">Connect</button><button id="lock">Lock</button><p id="auth" role="status">Locked</p></section>
 <section id="workspace" hidden><h2>Operational status</h2><button id="refresh">Refresh</button><button id="initialize">Initialize empty journal</button><p id="state" role="status"></p><pre id="status">No status loaded.</pre>
 <h2>Evidence and strategic records</h2><label for="kind">Record type</label><select id="kind"><option value="evidence">Evidence observation</option><option value="review">Owner evidence review</option><option value="worker">Deterministic worker</option><option value="hypothesis">Strategic hypothesis</option><option value="critique">Strategic critique</option><option value="lesson">Organizational lesson</option><option value="projection">Financial projection</option><option value="cash_entry">Cash entry</option><option value="experiment">Experiment plan</option><option value="experiment_result">Experiment result</option><option value="worker_reduction">Pause worker</option><option value="worker_rollback">Restore worker</option><option value="evolution_candidate">Evolution candidate</option><option value="schedule">Schedule policy</option><option value="research_policy">Research source policy</option><option value="ai_policy">Public evidence AI policy</option></select><label for="payload">Record data (JSON)</label><textarea id="payload" rows="7" spellcheck="false"></textarea><small>Review the complete content before submitting. Records are append-only; the submission does not execute external actions.</small><br><button id="record">Record</button><pre id="recordResult"></pre>
 <h2>Journal inspection</h2><p>Read a bounded page of private journal records. Page verification is not a complete independently anchored backup.</p><label for="cursor">After event sequence</label><input id="cursor" type="number" min="0" step="1" value="0"><button id="export">Read page</button><pre id="journal"></pre></section>
 <script src="/console.js"></script></html>`;
 export const script = `"use strict";
+${validOwnerPassword.toString()}
+${ownerAuthorization.toString()}
 const by=id=>document.getElementById(id);
 let token="",busy=false,epoch=0,lastSubmission=null;
 const examples={
@@ -32,12 +35,12 @@ function lock(){
 }
 function setBusy(v){busy=v;for(const id of ["generate","connect","refresh","initialize","record","export"])by(id).disabled=v;}
 async function request(path,method="GET",body){
- const mine=epoch;const headers={Authorization:"Bearer "+token};
+ const mine=epoch;const headers={Authorization:ownerAuthorization(token)};
  const options={method,headers,cache:"no-store",credentials:"omit",redirect:"error"};
  if(body!==undefined){headers["Content-Type"]="application/json";options.body=JSON.stringify(body);}
  const r=await fetch(path,options);const data=await r.json();
  if(mine!==epoch)throw new Error("Session locked");
- if(r.status===401){lock();throw new Error("Owner authentication required");}
+ if(r.status===401){lock();by("auth").textContent="Password not accepted. Check the enrolled Cloudflare secret.";throw new Error("Owner authentication required");}
  if(!r.ok)throw new Error("Request refused ("+r.status+"): "+String(data.error??"Unavailable"));
  return data;
 }
@@ -57,7 +60,7 @@ by("generate").onclick=()=>{if(busy)return;const bytes=crypto.getRandomValues(ne
 by("show").onclick=()=>{by("token").type=by("token").type==="password"?"text":"password";};
 by("lock").onclick=lock;
 by("connect").onclick=()=>run(async()=>{
- const entered=by("token").value.trim();if(!/^[A-Za-z0-9_-]{43,128}$/.test(entered))throw new Error("Enter the enrolled owner credential");
+ const entered=by("token").value;if(!validOwnerPassword(entered))throw new Error("Enter the enrolled owner password (10–128 characters)");
  token=entered;by("token").value="";by("token").type="password";
  await refresh();by("auth").textContent="Authenticated";by("workspace").hidden=false;example();
 },"auth");

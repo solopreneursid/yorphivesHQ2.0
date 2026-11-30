@@ -1,5 +1,6 @@
 import {Journal,DomainError,Conflict,RELEASE,sha,exact} from "./core.mjs";
 import {D1Storage} from "./d1.mjs";
+import {validOwnerPassword,decodeOwnerAuthorization} from "./auth.mjs";
 import {business} from "./business.mjs";
 import {page,script} from "./console.mjs";
 import {enroll,revoke,attest} from "./reviewers.mjs";
@@ -12,10 +13,10 @@ async function throttle(env){
  try{const result=await env.HQ2_RATE_LIMIT.limit({key:"hq2-staging-private-api"});return result?.success===true?0:429;}catch{return 503;}
 }
 async function authenticated(req,env){
- if(typeof env.HQ2_OWNER_TOKEN!=="string"||!/^[A-Za-z0-9_-]{43,128}$/.test(env.HQ2_OWNER_TOKEN))return false;
- const auth=req.headers.get("authorization")??"";
- if(!/^Bearer [A-Za-z0-9_-]{43,128}$/.test(auth))return false;
- const [a,b]=await Promise.all([sha(auth.slice(7)),sha(env.HQ2_OWNER_TOKEN)]);
+ if(!validOwnerPassword(env.HQ2_OWNER_TOKEN))return false;
+ const supplied=decodeOwnerAuthorization(req.headers.get("authorization")??"");
+ if(supplied===null)return false;
+ const [a,b]=await Promise.all([sha(supplied),sha(env.HQ2_OWNER_TOKEN)]);
  let diff=0;for(let i=0;i<64;i++)diff|=a.charCodeAt(i)^b.charCodeAt(i);
  return diff===0;
 }

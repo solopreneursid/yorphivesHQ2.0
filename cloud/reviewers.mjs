@@ -1,9 +1,10 @@
 import {DomainError,ref,str,sha,exact,reviewerActive} from "./core.mjs";
+import {validOwnerPassword} from "./auth.mjs";
 const validToken=v=>typeof v==="string"&&/^[A-Za-z0-9_-]{43,128}$/.test(v);
 const data=r=>JSON.parse(r.payload);
 export async function enroll(j,raw,key,ownerToken){
  const p=exact(raw,["name","credential_sha256"]);
- if(typeof p.credential_sha256!=="string"||!/^[a-f0-9]{64}$/.test(p.credential_sha256)||!validToken(ownerToken)||p.credential_sha256===await sha(ownerToken))throw new DomainError("separate reviewer credential digest required");
+ if(typeof p.credential_sha256!=="string"||!/^[a-f0-9]{64}$/.test(p.credential_sha256)||!validOwnerPassword(ownerToken)||p.credential_sha256===await sha(ownerToken))throw new DomainError("separate reviewer credential digest required");
  const head=await j.storage.head();
  if(!head)throw new DomainError("initialize first");
  const rows=await j.storage.byKind("reviewer_enrolled",32);
