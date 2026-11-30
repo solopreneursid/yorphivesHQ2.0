@@ -27,6 +27,7 @@ test("owner password accepted, incorrect and undersized passwords fail closed",a
 test("browser and server share password format, reviewer token format unchanged",()=>{
  assert.doesNotThrow(()=>new Script(script));
  assert.ok(page.includes("10–128 characters"));
- assert.ok(script.includes("Authorization:ownerAuthorization(token)"));
+ assert.ok(script.includes("headers.Authorization=ownerAuthorization(password)"));
+ assert.ok(script.includes('credentials:"same-origin"'));
  assert.ok(!script.includes('by("token").value.trim()'));
 });

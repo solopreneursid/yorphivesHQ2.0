@@ -2,6 +2,7 @@ import {Journal,DomainError,Conflict,RELEASE,sha,exact} from "./core.mjs";
 import {D1Storage} from "./d1.mjs";
 import {validOwnerPassword,decodeOwnerAuthorization} from "./auth.mjs";
 import {business,reconcile} from "./business.mjs";
+import {issueSession,sessionValid,revokeSession,clearSessionCookie,readSessionCookie} from "./session.mjs";
 import {backupStep,backupStatus} from "./backup.mjs";
 import {intelligenceReport} from "./signals.mjs";
 import {page,script} from "./console.mjs";
@@ -9,7 +10,7 @@ import {enroll,revoke,attest} from "./reviewers.mjs";
 import {Intelligence,WorkersAIProvider} from "./intelligence.mjs";
 function intelligence(j,env){return new Intelligence(j,{provider:env.HQ2_AI?new WorkersAIProvider(env.HQ2_AI):null,researchEnabled:env.HQ2_RESEARCH_ENABLED==="true",aiEnabled:env.HQ2_AI_ENABLED==="true",costApproved:env.HQ2_COST_APPROVED==="true"});}
 const headers={"cache-control":"no-store","x-robots-tag":"noindex, nofollow","x-content-type-options":"nosniff","x-frame-options":"DENY","referrer-policy":"no-referrer","cross-origin-resource-policy":"same-origin","content-security-policy":"default-src 'none'; style-src 'unsafe-inline'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"};
-const json=(v,status=200)=>new Response(JSON.stringify(v),{status,headers:{...headers,"content-type":"application/json; charset=utf-8"}});
+const json=(v,status=200,extra={})=>new Response(JSON.stringify(v),{status,headers:{...headers,"content-type":"application/json; charset=utf-8",...extra}});
 async function throttle(env){
  if(!env.HQ2_RATE_LIMIT)return env.HQ2_REQUIRE_RATE_LIMIT==="true"?503:0;
  try{const result=await env.HQ2_RATE_LIMIT.limit({key:"hq2-staging-private-api"});return result?.success===true?0:429;}catch{return 503;}
@@ -49,10 +50,25 @@ export default {
     return json(await attest(new Journal(new D1Storage(env.HQ2_DB)),b.reviewer_id,auth.slice(7),b.payload,b.idempotency_key));
    }catch(e){return json({error:"review refused"},e instanceof Conflict?409:403);}
   }
-  if(!await authenticated(req,env))return json({error:"owner authentication required"},401);
-  if(!env.HQ2_DB)return json({error:"database binding unavailable"},503);
-  const j=new Journal(new D1Storage(env.HQ2_DB));
   try{
+   const login=p==="/api/session/login"&&req.method==="POST",logout=p==="/api/session/logout"&&req.method==="POST";
+   const cookie=readSessionCookie(req);
+   if((login||logout||cookie&&req.method!=="GET")&&req.headers.get("origin")!==url.origin)return json({error:"same-origin request required"},403);
+   if(logout){
+    if(!env.HQ2_DB)return json({error:"session service unavailable"},503);
+    await revokeSession(env.HQ2_DB,req,env.HQ2_OWNER_TOKEN);
+    return json({signed_out:true},200,{"set-cookie":clearSessionCookie()});
+   }
+   const passwordOK=await authenticated(req,env);
+   if(login){
+    if(!passwordOK)return json({error:"owner authentication required"},401);
+    if(!env.HQ2_DB)return json({error:"session service unavailable"},503);
+    const issued=await issueSession(env.HQ2_DB,req,env.HQ2_OWNER_TOKEN);
+    return json({authenticated:true,expires_at:issued.expires_at},200,{"set-cookie":issued.cookie});
+   }
+   if(!passwordOK&&!await sessionValid(env.HQ2_DB,req,env.HQ2_OWNER_TOKEN))return json({error:"owner authentication required"},401);
+   if(!env.HQ2_DB)return json({error:"database binding unavailable"},503);
+   const j=new Journal(new D1Storage(env.HQ2_DB));
    if(req.method==="GET"&&p==="/api/status")return json({...await j.status(),deployment:{rate_limit_required:env.HQ2_REQUIRE_RATE_LIMIT==="true",rate_limit_bound:!!env.HQ2_RATE_LIMIT,scheduling_enabled:env.HQ2_SCHEDULE_ENABLED==="true",research_enabled:env.HQ2_RESEARCH_ENABLED==="true",ai_enabled:env.HQ2_AI_ENABLED==="true",ai_bound:!!env.HQ2_AI,cost_approved:env.HQ2_COST_APPROVED==="true"}});
    if(req.method==="GET"&&p==="/api/intelligence/report")return json(await intelligenceReport(j));
    if(req.method==="GET"&&p==="/api/backup/status"){if(!env.HQ2_BACKUP)return json({state:"not_bound"});return json(await backupStatus(env.HQ2_BACKUP));}
