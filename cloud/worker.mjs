@@ -3,6 +3,7 @@ import {D1Storage} from "./d1.mjs";
 import {validOwnerPassword,decodeOwnerAuthorization} from "./auth.mjs";
 import {business,reconcile} from "./business.mjs";
 import {backupStep,backupStatus} from "./backup.mjs";
+import {intelligenceReport} from "./signals.mjs";
 import {page,script} from "./console.mjs";
 import {enroll,revoke,attest} from "./reviewers.mjs";
 import {Intelligence,WorkersAIProvider} from "./intelligence.mjs";
@@ -53,6 +54,7 @@ export default {
   const j=new Journal(new D1Storage(env.HQ2_DB));
   try{
    if(req.method==="GET"&&p==="/api/status")return json({...await j.status(),deployment:{rate_limit_required:env.HQ2_REQUIRE_RATE_LIMIT==="true",rate_limit_bound:!!env.HQ2_RATE_LIMIT,scheduling_enabled:env.HQ2_SCHEDULE_ENABLED==="true",research_enabled:env.HQ2_RESEARCH_ENABLED==="true",ai_enabled:env.HQ2_AI_ENABLED==="true",ai_bound:!!env.HQ2_AI,cost_approved:env.HQ2_COST_APPROVED==="true"}});
+   if(req.method==="GET"&&p==="/api/intelligence/report")return json(await intelligenceReport(j));
    if(req.method==="GET"&&p==="/api/backup/status"){if(!env.HQ2_BACKUP)return json({state:"not_bound"});return json(await backupStatus(env.HQ2_BACKUP));}
    if(req.method==="POST"&&p==="/api/backup"){if(!env.HQ2_BACKUP||env.HQ2_BACKUP_ENABLED!=="true")throw new DomainError("backup gate closed");return json(await backupStep(j,env.HQ2_BACKUP));}
    if(req.method==="POST"&&p==="/api/tick"){

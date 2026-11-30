@@ -1,5 +1,6 @@
 import {SOURCES,MODEL} from "./catalog.mjs";
-import {DomainError,Conflict,exact,str,ref,sha,acceptedReview,MAX_EVENTS} from "./core.mjs";
+import {normalize} from "./signals.mjs";
+import {DomainError,Conflict,exact,str,ref,sha,acceptedReview,MAX_EVENTS,canonical} from "./core.mjs";
 const DAY=86400000,MAX_BYTES=32768,MAX_DAILY=4;
 const CASES=Object.freeze({arithmetic:["Return only the integer: 17 + 26","43"],extraction:["Text: The trial included 18 participants. Return only the participant count.","18"],unknown:["Text: A product launched in June. Return UNKNOWN if annual revenue is not stated. Return only the answer.","UNKNOWN"]});
 const payload=r=>r?JSON.parse(r.payload):null;
@@ -19,15 +20,15 @@ async function reserve(j,kind,p,key,head){
  if(!reserved.created)throw new Conflict("reservation already consumed");
  return reserved.event;
 }
-async function readBounded(response){
+async function readBounded(response,sourceId){
  if(!response.ok||response.redirected||!/^application\/json(?:;|$)/i.test(response.headers.get("content-type")??""))throw new DomainError("unexpected source response");
  if(Number(response.headers.get("content-length"))>MAX_BYTES)throw new DomainError("response exceeds limit");
  const reader=response.body?.getReader();if(!reader)throw new DomainError("missing response body");
  let n=0;const chunks=[];
  try{while(true){const {done,value}=await reader.read();if(done)break;n+=value.length;if(n>MAX_BYTES){await reader.cancel();throw new DomainError("response exceeds limit");}chunks.push(value);}}finally{reader.releaseLock();}
  const bytes=new Uint8Array(n);let offset=0;for(const c of chunks){bytes.set(c,offset);offset+=c.length;}
- const text=new TextDecoder("utf-8",{fatal:true}).decode(bytes);JSON.parse(text);
- return {observation:text.slice(0,1800),body_sha256:await sha(text),body_bytes:n,attribution:"World Bank indicators API; dataset-specific terms apply"};
+ const text=new TextDecoder("utf-8",{fatal:true}).decode(bytes),signal=normalize(sourceId,JSON.parse(text));
+ return {observation:text.slice(0,1800),body_sha256:await sha(text),body_bytes:n,signal,signal_sha256:await sha(canonical(signal)),attribution:SOURCES[sourceId].attribution};
 }
 export class WorkersAIProvider{
  constructor(binding){this.binding=binding;}
@@ -48,17 +49,19 @@ export class Intelligence{
   if(last&&Date.now()-Date.parse(last.ts)<6*3600000)throw new DomainError("source cooldown");
   const reserved=await reserve(j,"research_reserved",{source_id,policy_id:policy.event_id},"research:"+keyOk(request_id),head);
   let outcome={reservation_id:reserved.event_id,source_id,state:"failed_or_discarded"};
+  let stage="fetch";
   try{
    const response=await this.fetcher(SOURCES[source_id].url,{method:"GET",redirect:"error",headers:{accept:"application/json"},signal:AbortSignal.timeout(10000)});
-   const body=await readBounded(response),currentHead=await j.storage.head();
+   if(!response.ok){stage="http_"+response.status;throw new DomainError("source HTTP error");}
+   stage="response_validation";const body=await readBounded(response,source_id),currentHead=await j.storage.head();stage="authorization_or_write";
    if((await gate(j,"research_policy","source_id",source_id)).event_id!==policy.event_id)throw new DomainError("authorization changed");
    const prior=await j.storage.latestFor("collected_evidence","source_id",source_id);
-   if(prior&&payload(prior).body_sha256===body.body_sha256)outcome.state="duplicate";
+   if(prior&&payload(prior).signal_sha256===body.signal_sha256)outcome.state="duplicate";
    else{
     const e=await j.record("collected_evidence",{...body,source:SOURCES[source_id].url,source_id,origin:"public_https_excerpt",verified:false,retrieved_at:new Date().toISOString(),reservation_id:reserved.event_id},"body:"+reserved.event_id,"intelligence",currentHead.hash);
     outcome={...outcome,state:"collected",evidence_id:e.event.event_id};
    }
-  }catch{outcome.state="failed_or_discarded";}
+  }catch{outcome.state="failed_or_discarded";outcome.reason=stage;}
   await j.record("research_finished",outcome,"finish:"+reserved.event_id,"intelligence");
   return outcome;
  }
@@ -112,8 +115,12 @@ export class Intelligence{
   return {...result,draft_id:result.state==="draft_recorded"?done.event.event_id:null};
  }
  async researchCycle(slot){
-  const ids=Object.keys(SOURCES),id=ids[Math.floor(slot/3600000)%ids.length];
   if(!this.costApproved||!this.researchEnabled)return {state:"disabled"};
+  const ids=Object.keys(SOURCES),candidates=[];
+  for(const id of ids){const p=await this.j.storage.latestFor("research_policy","source_id",id);if(!payload(p)?.enabled)continue;const last=await this.j.storage.latestFor("research_reserved","source_id",id),at=last?Date.parse(last.ts):0;if(Date.now()-at>=6*3600000)candidates.push({id,at});}
+  candidates.sort((a,b)=>a.at-b.at||a.id.localeCompare(b.id));
+  if(!candidates.length)return {state:"no_due_source"};
+  const id=candidates[0].id;
   try{return await this.collect(id,"cron-"+String(slot)+"-"+id);}catch(e){if(e instanceof DomainError||e instanceof Conflict)return {state:"deferred"};throw e;}
  }
  async aiCycle(slot){

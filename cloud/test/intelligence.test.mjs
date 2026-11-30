@@ -12,7 +12,7 @@ async function fixture(){
  const binding={prepare(sql){const stmt=db.prepare(sql);return {bind(...args){return {async first(){return stmt.get(...args)??null},async all(){return {results:stmt.all(...args)}},async run(){return {meta:{changes:Number(stmt.run(...args).changes)}}}}}}}};
  const j=new Journal(new D1Storage(binding));await j.initialize();return {db,j};
 }
-const id="worldbank-internet",body='{"fixture":"Public market research excerpt"}';
+const id="worldbank-internet",body='[{"page":1},[{"indicator":{"id":"IT.NET.USER.ZS","value":"Public market research excerpt"},"countryiso3code":"WLD","date":"2024","value":67},{"indicator":{"id":"IT.NET.USER.ZS"},"countryiso3code":"WLD","date":"2023","value":65}]]';
 const response=()=>new Response(body,{headers:{"content-type":"application/json"}});
 const opts={researchEnabled:true,aiEnabled:true,costApproved:true};
 test("disabled gates and fixed URL restriction",async()=>{
@@ -64,4 +64,17 @@ test("scheduled AI qualifies incrementally then creates reviewed public drafts o
  assert.equal((await i.aiCycle(slot+3*3600000)).state,"draft_recorded");
  assert.equal((await i.aiCycle(slot+4*3600000)).state,"no_reviewed_candidate");
  assert.equal(await j.storage.count("ai_reserved"),4);db.close();
+});
+
+test("a malformed success response is not stored as research evidence",async()=>{
+ const {db,j}=await fixture();await j.add("research_policy",{source_id:id,enabled:true},"on");
+ const i=new Intelligence(j,{...opts,fetcher:async()=>new Response('{"error":"unavailable"}',{headers:{"content-type":"application/json"}})});
+ const result=await i.collect(id,"request-0000000001");
+ assert.equal(result.state,"failed_or_discarded");assert.equal(result.reason,"response_validation");assert.equal(await j.storage.count("collected_evidence"),0);db.close();
+});
+test("scheduled source selection ignores disabled catalog entries and respects cooldown",async()=>{
+ const {db,j}=await fixture();await j.add("research_policy",{source_id:id,enabled:true},"on");
+ const i=new Intelligence(j,{...opts,fetcher:async(url)=>{assert.equal(url,SOURCES[id].url);return response();}});
+ const slot=Math.floor(Date.now()/3600000)*3600000;
+ assert.equal((await i.researchCycle(slot)).state,"collected");assert.equal((await i.researchCycle(slot+3600000)).state,"no_due_source");db.close();
 });
