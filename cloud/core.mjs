@@ -1,6 +1,6 @@
 // Portable, provider-neutral journal and record-only intelligence domain.
 import {SOURCES} from "./catalog.mjs";
-export const RELEASE="0.19.2";
+export const RELEASE="0.20.0";
 export const MAX_EVENTS=16384;
 export const ZERO="0".repeat(64);
 export const POLICY=Object.freeze({project:"yorphivesHQ2.0",format:"cloud-journal-v4",autonomy:2,external_budget_paise:0,external_execution:false,managed_inference:"public_only_explicit_opt_in"});
@@ -101,6 +101,7 @@ export class Journal {
   if(await this.storage.byKey(key))return {state:"duplicate"};
   const head=await this.storage.head(),policy=await this.storage.latest("schedule");
   if(!head||!policy||!JSON.parse(policy.payload).enabled)return {state:"disabled"};
+  if(head.seq>=MAX_EVENTS-128)return {state:"capacity_guard"};
   const prior=await this.storage.latest("tick");
   let cursor=prior?JSON.parse(prior.payload).next_cursor??0:0;
   let rows=await this.storage.evidenceAfter(cursor,16);
@@ -114,7 +115,8 @@ export class Journal {
   const workers=await this.storage.workers();
   const assigned=workers.length?workers[Math.floor(slot/3600000)%workers.length].event_id:null;
   const payload={slot,next_cursor:rows.at(-1)?.seq??0,policy_id:policy.event_id,worker_id:assigned,actions,mode:"deterministic_triage",authorization:"none",external_spend_paise:0};
-  await this.record("tick",payload,key,"scheduler",head.hash);
+  const written=await this.record("tick",payload,key,"scheduler",head.hash);
+  if(!written.created)return {state:"duplicate"};
   return {state:"recorded",actions:actions.length,worker_id:assigned};
  }
  async status(){

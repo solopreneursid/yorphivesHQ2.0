@@ -50,3 +50,18 @@ test("qualification, public-only AI and daily budget",async()=>{
  await assert.rejects(i.infer("qualification","arithmetic","request-0000000004"),DomainError);
  assert.equal(await j.storage.count("ai_reserved"),4);db.close();
 });
+
+test("scheduled AI qualifies incrementally then creates reviewed public drafts only",async()=>{
+ const {db,j}=await fixture();await j.add("research_policy",{source_id:id,enabled:true},"source");
+ await j.add("ai_policy",{enabled:true},"ai");
+ const answers=["43","18","UNKNOWN",JSON.stringify({quote:"Public market research excerpt",hypothesis:"fixture",counterargument:"unknown",validation:"test"})];
+ const i=new Intelligence(j,{...opts,fetcher:async()=>response(),provider:{async complete(){return answers.shift();}}});
+ const e=await i.collect(id,"request-0000000001");
+ const slot=Math.floor(Date.now()/3600000)*3600000;
+ for(let n=0;n<3;n++)assert.equal((await i.aiCycle(slot+n*3600000)).passed,true);
+ assert.equal((await i.aiCycle(slot+3*3600000)).state,"no_reviewed_candidate");
+ await j.add("review",{evidence_id:e.evidence_id,verdict:"accepted",rationale:"fixture"},"r");
+ assert.equal((await i.aiCycle(slot+3*3600000)).state,"draft_recorded");
+ assert.equal((await i.aiCycle(slot+4*3600000)).state,"no_reviewed_candidate");
+ assert.equal(await j.storage.count("ai_reserved"),4);db.close();
+});

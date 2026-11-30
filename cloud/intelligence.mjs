@@ -1,5 +1,5 @@
 import {SOURCES,MODEL} from "./catalog.mjs";
-import {DomainError,Conflict,exact,str,ref,sha,acceptedReview} from "./core.mjs";
+import {DomainError,Conflict,exact,str,ref,sha,acceptedReview,MAX_EVENTS} from "./core.mjs";
 const DAY=86400000,MAX_BYTES=32768,MAX_DAILY=4;
 const CASES=Object.freeze({arithmetic:["Return only the integer: 17 + 26","43"],extraction:["Text: The trial included 18 participants. Return only the participant count.","18"],unknown:["Text: A product launched in June. Return UNKNOWN if annual revenue is not stated. Return only the answer.","UNKNOWN"]});
 const payload=r=>r?JSON.parse(r.payload):null;
@@ -11,10 +11,13 @@ async function gate(j,kind,field,id){
 }
 async function reserve(j,kind,p,key,head){
  if(!head)throw new DomainError("initialize first");
+ if(head.seq>=MAX_EVENTS-128)throw new DomainError("journal capacity guard");
  if(await j.storage.byKey(key))throw new Conflict("request already reserved; inspect journal");
  const since=new Date(Math.floor(Date.now()/DAY)*DAY).toISOString();
  if(await j.storage.countSince(kind,since)>=MAX_DAILY)throw new DomainError("daily reservation limit reached");
- return (await j.record(kind,p,key,"intelligence",head.hash)).event;
+ const reserved=await j.record(kind,p,key,"intelligence",head.hash);
+ if(!reserved.created)throw new Conflict("reservation already consumed");
+ return reserved.event;
 }
 async function readBounded(response){
  if(!response.ok||response.redirected||!/^application\/json(?:;|$)/i.test(response.headers.get("content-type")??""))throw new DomainError("unexpected source response");
@@ -24,7 +27,7 @@ async function readBounded(response){
  try{while(true){const {done,value}=await reader.read();if(done)break;n+=value.length;if(n>MAX_BYTES){await reader.cancel();throw new DomainError("response exceeds limit");}chunks.push(value);}}finally{reader.releaseLock();}
  const bytes=new Uint8Array(n);let offset=0;for(const c of chunks){bytes.set(c,offset);offset+=c.length;}
  const text=new TextDecoder("utf-8",{fatal:true}).decode(bytes);JSON.parse(text);
- return {observation:text.slice(0,1800),body_sha256:await sha(text),body_bytes:n};
+ return {observation:text.slice(0,1800),body_sha256:await sha(text),body_bytes:n,attribution:"World Bank indicators API; dataset-specific terms apply"};
 }
 export class WorkersAIProvider{
  constructor(binding){this.binding=binding;}
@@ -108,9 +111,44 @@ export class Intelligence{
   const done=await j.record("ai_finished",result,"finish:"+reserved.event_id,"intelligence",finalHead);
   return {...result,draft_id:result.state==="draft_recorded"?done.event.event_id:null};
  }
- async cycle(slot){
+ async researchCycle(slot){
   const ids=Object.keys(SOURCES),id=ids[Math.floor(slot/3600000)%ids.length];
   if(!this.costApproved||!this.researchEnabled)return {state:"disabled"};
-  try{return await this.collect(id,"cron-"+String(slot)+"-"+id);}catch(e){if(e instanceof DomainError)return {state:"deferred"};throw e;}
+  try{return await this.collect(id,"cron-"+String(slot)+"-"+id);}catch(e){if(e instanceof DomainError||e instanceof Conflict)return {state:"deferred"};throw e;}
+ }
+ async aiCycle(slot){
+  if(!this.costApproved||!this.aiEnabled||!this.provider)return {state:"disabled"};
+  const j=this.j,policy=await j.storage.latest("ai_policy");
+  if(!policy||!payload(policy).enabled)return {state:"disabled"};
+  const day=new Date(slot).toISOString().slice(0,10),prefix="auto-"+String(slot);
+  try{
+   if(!await this.qualified(policy)){
+    const recent=await j.storage.byKind("ai_finished",64),reservations=await j.storage.byKind("ai_reserved",64);
+    for(const name of Object.keys(CASES)){
+     const last=recent.find(r=>{const p=payload(r);return p.policy_id===policy.event_id&&p.model===MODEL&&p.case_id===name;});
+     if(last&&payload(last).passed&&Date.now()-Date.parse(last.ts)<7*DAY)continue;
+     if(reservations.some(r=>{const p=payload(r);return p.policy_id===policy.event_id&&p.mode==="qualification"&&p.target===name&&r.ts.startsWith(day);}))continue;
+     return await this.infer("qualification",name,prefix+"-"+name);
+    }
+    return {state:"qualification_deferred"};
+   }
+   const candidates=await j.storage.byKind("collected_evidence",16),reservations=await j.storage.byKind("ai_reserved",64);
+   for(const row of candidates){
+    const e=payload(row),review=await j.storage.latestFor("review","evidence_id",row.event_id);
+    if(!await acceptedReview(j.storage,review))continue;
+    const p=await j.storage.latestFor("research_policy","source_id",e.source_id);
+    if(!p||!payload(p).enabled)continue;
+    const last=await j.storage.latestFor("ai_finished","evidence_id",row.event_id);
+    if(payload(last)?.review_id===review.event_id&&payload(last)?.policy_id===policy.event_id&&payload(last)?.state==="draft_recorded")continue;
+    if(reservations.some(r=>{const p=payload(r);return p.mode==="draft"&&p.target===row.event_id&&r.ts.startsWith(day);}))continue;
+    const age=Date.now()-Date.parse(e.retrieved_at);if(!Number.isFinite(age)||age<0||age>30*DAY)continue;
+    return await this.infer("draft",row.event_id,prefix+"-"+row.event_id);
+   }
+   return {state:"no_reviewed_candidate"};
+  }catch(e){if(e instanceof DomainError||e instanceof Conflict)return {state:"deferred"};throw e;}
+ }
+ async cycle(slot){
+  const research=await this.researchCycle(slot),ai=await this.aiCycle(slot);
+  return {research,ai};
  }
 }
