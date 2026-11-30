@@ -24,7 +24,7 @@ test("disabled gates and fixed URL restriction",async()=>{
 });
 test("public collection and cooldown",async()=>{
  const {db,j}=await fixture();await j.add("research_policy",{source_id:id,enabled:true},"on");
- const i=new Intelligence(j,{...opts,fetcher:async(url,options)=>{assert.equal(url,SOURCES[id].url);assert.equal(options.redirect,"error");return response();}});
+ const i=new Intelligence(j,{...opts,fetcher:async(url,options)=>{assert.equal(url,SOURCES[id].url);assert.equal(options.redirect,"manual");return response();}});
  const r=await i.collect(id,"request-0000000001");assert.equal(r.state,"collected");
  await j.add("review",{evidence_id:r.evidence_id,verdict:"accepted",rationale:"fixture"},"review");
  await assert.rejects(i.collect(id,"request-0000000002"),DomainError);db.close();
@@ -77,4 +77,17 @@ test("scheduled source selection ignores disabled catalog entries and respects c
  const i=new Intelligence(j,{...opts,fetcher:async(url)=>{assert.equal(url,SOURCES[id].url);return response();}});
  const slot=Math.floor(Date.now()/3600000)*3600000;
  assert.equal((await i.researchCycle(slot)).state,"collected");assert.equal((await i.researchCycle(slot+3600000)).state,"no_due_source");db.close();
+});
+
+test("native fetch is invoked with the global receiver and never follows redirects",async t=>{
+ const {db,j}=await fixture();t.after(()=>db.close());await j.add("research_policy",{source_id:id,enabled:true},"on");
+ const old=globalThis.fetch;let calls=0;
+ globalThis.fetch=async function(url,options){assert.equal(this,globalThis);assert.equal(url,SOURCES[id].url);assert.equal(options.redirect,"manual");assert.ok(options.signal instanceof AbortSignal);calls++;return response();};
+ t.after(()=>{globalThis.fetch=old;});
+ const i=new Intelligence(j,{...opts});assert.equal((await i.collect(id,"request-0000000001")).state,"collected");assert.equal(calls,1);
+});
+test("redirects are recorded as HTTP failures, never followed",async t=>{
+ const {db,j}=await fixture();t.after(()=>db.close());await j.add("research_policy",{source_id:id,enabled:true},"on");
+ let calls=0;const i=new Intelligence(j,{...opts,fetcher:async()=>{calls++;return new Response("",{status:302,headers:{location:"https://example.org"}});}});
+ const r=await i.collect(id,"request-0000000001");assert.equal(r.reason,"http_302");assert.equal(calls,1);assert.equal(await j.storage.count("collected_evidence"),0);
 });
