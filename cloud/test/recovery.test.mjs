@@ -82,7 +82,7 @@ test("revocation during managed inference discards draft",async t=>{
  await j.add("ai_policy",{enabled:true},"ai");
  const opts={researchEnabled:true,aiEnabled:true,costApproved:true};
  const answers=["43","18","UNKNOWN"];
- const i=new Intelligence(j,{...opts,fetcher:async()=>new Response('{"public":"Public market fixture excerpt"}',{headers:{"content-type":"application/json"}}),provider:{async complete(){if(answers.length)return answers.shift();await revoke(j,rid,"revoke");return JSON.stringify({quote:"Public market fixture excerpt",hypothesis:"fixture",counterargument:"fixture",validation:"fixture"});}}});
+ const i=new Intelligence(j,{...opts,fetcher:async()=>new Response('[{"page":1},[{"indicator":{"id":"IT.NET.USER.ZS","value":"Public market fixture excerpt"},"countryiso3code":"WLD","date":"2024","value":67},{"indicator":{"id":"IT.NET.USER.ZS"},"countryiso3code":"WLD","date":"2023","value":65}]]',{headers:{"content-type":"application/json"}}),provider:{async complete(){if(answers.length)return answers.shift();await revoke(j,rid,"revoke");return JSON.stringify({quote:"Public market fixture excerpt",hypothesis:"fixture",counterargument:"fixture",validation:"fixture"});}}});
  for(const [n,c] of ["arithmetic","extraction","unknown"].entries())await i.infer("qualification",c,"qualification-00000"+n);
  const e=await i.collect(source,"request-0000000001");await attest(j,rid,token,review(e.evidence_id),"r");
  const d=await i.infer("draft",e.evidence_id,"request-0000000002");assert.equal(d.state,"failed_or_discarded");assert.equal(d.draft_id,null);
