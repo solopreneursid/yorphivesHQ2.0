@@ -58,3 +58,17 @@ jobs:
           test "$code" = 401
           curl --fail --silent --show-error --max-time 15 "$base/" -o /tmp/hq2-console.html
           grep -q 'YorpHives HQ2' /tmp/hq2-console.html
+      - name: Bounded independent probe of the two authorized public endpoints
+        if: github.event_name == 'workflow_dispatch'
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euo pipefail
+          for series in NY.GDP.MKTP.CD IT.NET.USER.ZS; do
+            url="https://api.worldbank.org/v2/country/WLD/indicator/$series?format=json&per_page=5"
+            code=$(curl --silent --show-error --max-time 10 --max-filesize 32768 --header 'Accept: application/json' --output /tmp/hq2-source.json --write-out '%{http_code}' "$url") || code="transport_failure"
+            echo "Source $series: $code"
+            if [ "$code" = "200" ]; then
+              python3 -c 'import json,sys; d=json.load(open("/tmp/hq2-source.json")); assert isinstance(d,list) and len(d)>1 and isinstance(d[1],list) and d[1]; assert all(r["indicator"]["id"]==sys.argv[1] and r["countryiso3code"]=="WLD" for r in d[1]); print("Source response schema accepted; observations:",len(d[1]))' "$series"
+            fi
+          done

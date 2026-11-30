@@ -39,7 +39,7 @@ export class WorkersAIProvider{
  }
 }
 export class Intelligence{
- constructor(j,{fetcher=fetch,provider=null,researchEnabled=false,aiEnabled=false,costApproved=false}={}){
+ constructor(j,{fetcher=(url,options)=>globalThis.fetch(url,options),provider=null,researchEnabled=false,aiEnabled=false,costApproved=false}={}){
   Object.assign(this,{j,fetcher,provider,researchEnabled,aiEnabled,costApproved});
  }
  async collect(source_id,request_id){
@@ -49,9 +49,10 @@ export class Intelligence{
   if(last&&Date.now()-Date.parse(last.ts)<6*3600000)throw new DomainError("source cooldown");
   const reserved=await reserve(j,"research_reserved",{source_id,policy_id:policy.event_id},"research:"+keyOk(request_id),head);
   let outcome={reservation_id:reserved.event_id,source_id,state:"failed_or_discarded"};
-  let stage="fetch";
+  let stage="fetch";const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),10000);
   try{
-   const response=await this.fetcher(SOURCES[source_id].url,{method:"GET",redirect:"error",headers:{accept:"application/json"},signal:AbortSignal.timeout(10000)});
+   const fetcher=this.fetcher;
+   const response=await fetcher(SOURCES[source_id].url,{method:"GET",redirect:"manual",headers:{accept:"application/json"},signal:controller.signal});
    if(!response.ok){stage="http_"+response.status;throw new DomainError("source HTTP error");}
    stage="response_validation";const body=await readBounded(response,source_id),currentHead=await j.storage.head();stage="authorization_or_write";
    if((await gate(j,"research_policy","source_id",source_id)).event_id!==policy.event_id)throw new DomainError("authorization changed");
@@ -61,7 +62,7 @@ export class Intelligence{
     const e=await j.record("collected_evidence",{...body,source:SOURCES[source_id].url,source_id,origin:"public_https_excerpt",verified:false,retrieved_at:new Date().toISOString(),reservation_id:reserved.event_id},"body:"+reserved.event_id,"intelligence",currentHead.hash);
     outcome={...outcome,state:"collected",evidence_id:e.event.event_id};
    }
-  }catch{outcome.state="failed_or_discarded";outcome.reason=stage;}
+  }catch(e){outcome.state="failed_or_discarded";outcome.reason=stage;if(stage==="fetch")outcome.failure_type=controller.signal.aborted?"timeout":/illegal invocation/i.test(String(e?.message??""))?"invalid_receiver":e?.name==="TypeError"?"network_or_runtime_type_error":"fetch_error";}finally{clearTimeout(timer);}
   await j.record("research_finished",outcome,"finish:"+reserved.event_id,"intelligence");
   return outcome;
  }
