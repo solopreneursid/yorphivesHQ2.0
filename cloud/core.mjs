@@ -1,6 +1,6 @@
 // Portable, provider-neutral journal and record-only intelligence domain.
 import {SOURCES} from "./catalog.mjs";
-export const RELEASE="0.19.1";
+export const RELEASE="0.19.2";
 export const MAX_EVENTS=16384;
 export const ZERO="0".repeat(64);
 export const POLICY=Object.freeze({project:"yorphivesHQ2.0",format:"cloud-journal-v4",autonomy:2,external_budget_paise:0,external_execution:false,managed_inference:"public_only_explicit_opt_in"});
