@@ -20,7 +20,7 @@ test("separate founder sign-in and workspace with human-readable navigation",asy
  const login=await worker.fetch(new Request("https://hq.example/"),{}),app=await worker.fetch(new Request("https://hq.example/app"),{}),js=await worker.fetch(new Request("https://hq.example/founder.js"),{});
  assert.equal(await login.text(),loginPage);assert.equal(await app.text(),appPage);assert.equal(await js.text(),founderScript);
  assert.ok(loginPage.includes("Welcome back"));assert.ok(!loginPage.includes('id="workspace"'));
- assert.ok(appPage.includes("Market intelligence"));assert.ok(appPage.includes('id="workspace" hidden'));assert.ok(!appPage.includes('type="password"'));assert.ok(!appPage.includes("Record data (JSON)"));
+ assert.ok(appPage.includes("Market intelligence"));assert.ok(appPage.includes('id="workspace" hidden'));assert.ok(!appPage.includes('id="password"'));assert.ok(!appPage.includes('id="login"'));assert.ok(appPage.includes('type="password" id="recoveryPass"'));assert.ok(appPage.includes('type="password" id="recoveryConfirm"'));assert.ok(!appPage.includes("Record data (JSON)"));
  assert.doesNotThrow(()=>new Script(founderScript));assert.ok(!/localStorage|sessionStorage|document\.cookie|innerHTML/.test(founderScript));
  assert.equal((await worker.fetch(new Request("https://hq.example/api/founder/records"),{})).status,401);
 });

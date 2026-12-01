@@ -51,6 +51,9 @@ try{
   }
  }
  await cdp("Page.reload");await wait(()=>evaluate("location.pathname==='/app'&&document.getElementById('workspace')?.hidden===false"),"session after reload");
+ const portable=await evaluate("(async()=>{const s=await fetch('/api/status').then(r=>r.json());const anchor={events:s.events,head_hash:s.head_hash};const password='Browser recovery fixture 2026';const b=await HQ2Portable.createPortableSnapshot((a,l)=>fetch('/api/export?after='+a+'&limit='+l).then(r=>r.json()),anchor,password);const restored=await HQ2Portable.openArchive(b,anchor.head_hash,password);return restored.rows.length===anchor.events&&restored.head_hash===anchor.head_hash&&!JSON.stringify(b).includes('genesis');})()");
+ assert.equal(portable,true);
+ console.log("Browser encrypted recovery round trip passed.");
  await evaluate("document.getElementById('logout').click();true");await wait(()=>evaluate("location.pathname==='/'&&document.getElementById('password')!==null"),"sign out");
  assert.equal(await evaluate("fetch('/api/status',{cache:'no-store'}).then(r=>r.status)"),401);
  assert.deepEqual(errors,[]);
