@@ -6,6 +6,7 @@ export function runtimeContinuity(schedule,rows,now=Date.now()){
  const base={window_hours:WINDOW,grace_ms:GRACE,cron_proven:false,production_approved:false};
  if(!schedule)return {...base,state:"not_configured",expected_slots:0,observed_slots:0,missing_slots:[],invalid_records:0};
  let p;try{p=JSON.parse(schedule.payload);}catch{return {...base,state:"invalid_policy"};}
+ if(!p||typeof p!=="object"||typeof p.enabled!=="boolean")return {...base,state:"invalid_policy"};
  if(p.enabled!==true)return {...base,state:"disabled",expected_slots:0,observed_slots:0,missing_slots:[],invalid_records:0};
  const activated=Date.parse(schedule.ts);
  if(!Number.isFinite(activated)||activated>now||typeof schedule.event_id!=="string")return {...base,state:"invalid_policy"};
