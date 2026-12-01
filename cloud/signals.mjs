@@ -1,6 +1,8 @@
 import {SOURCES,DISCOVERY} from "./catalog.mjs";
 import {freshObservation} from "./organization.mjs";
-import {DomainError,Conflict,acceptedReview,MAX_EVENTS} from "./core.mjs";
+import {DomainError,Conflict,acceptedReview,MAX_EVENTS,canonical,sha} from "./core.mjs";
+import {researchPlan,typedFacts,synthesize} from "./quality.mjs";
+import {dueAt} from "./intelligence.mjs";
 const read=r=>r?JSON.parse(r.payload):null;
 function point(period,value,source){
  if(typeof value==="string"&&!/^-?\d+(?:\.\d+)?$/.test(value))return null;
@@ -52,9 +54,10 @@ export async function intelligenceReport(j){
   const review=evidence?await s.latestFor("review","evidence_id",evidence.event_id):null;
   const fresh=freshObservation(evidence,finish,now);
   const signal=p?.signal;
-  const accepted=await acceptedReview(s,review);
-  sources.push({source_id:id,publisher:source.publisher,origin:source.origin,terms:source.terms,attribution:source.attribution,enabled,last_collection:read(finish)?.state??"not_attempted",last_reason:read(finish)?.reason??null,last_failure_type:read(finish)?.failure_type??null,evidence_id:evidence?.event_id??null,fresh,reviewed:accepted,signal:signal??null});
-  if(!enabled||!fresh||!signal||signal.metric!==source.metric||signal.publisher!==source.publisher)continue;
+  const accepted=await acceptedReview(s,review),rejected=read(review)?.verdict==="rejected";
+  const integrity_checked=!!signal&&p.source===source.url&&signal.series===source.series&&signal.geo===source.geo&&signal.unit===source.unit&&signal.frequency===source.frequency&&signal.origin===source.origin&&await sha(canonical(signal))===p.signal_sha256;
+  sources.push({source_id:id,publisher:source.publisher,origin:source.origin,terms:source.terms,attribution:source.attribution,enabled,last_collection:read(finish)?.state??"not_attempted",last_reason:read(finish)?.reason??null,last_failure_type:read(finish)?.failure_type??null,evidence_id:evidence?.event_id??null,fresh,reviewed:accepted,rejected,integrity_checked,signal:signal??null});
+  if(!enabled||!fresh||!integrity_checked||rejected||!signal||signal.metric!==source.metric||signal.publisher!==source.publisher)continue;
   signals.push({id,signal});
   if(signal.points.length<2)continue;
   const [latest,previous]=signal.points;
@@ -69,7 +72,7 @@ export async function intelligenceReport(j){
   const age=finish?now-Date.parse(finish.ts):Infinity;
   discovery.push({source_id:id,publisher:source.publisher,origin:source.origin,terms:source.terms,enabled,last_collection:p?.state??"not_attempted",last_reason:p?.reason??null,metadata_only:true,candidates:enabled&&p?.state==="discovered"&&age>=0&&age<=30*86400000?p.candidates:[],authorization:"none"});
  }
- const aiPolicy=await s.latest("ai_policy"),ai=await s.byKind("ai_finished",8);
+ const aiPolicy=await s.latest("ai_policy"),ai=await s.byKind("ai_finished",8),plan=await researchPlan(s,now,dueAt),synthesis=synthesize(typedFacts(sources),corroboration);
  const experiments=await s.byKind("experiment_result",8),learning=[];
  for(const r of experiments){
   const p=read(r),e=p.evidence_id?await s.latestFor("review","evidence_id",p.evidence_id):null;
@@ -79,5 +82,5 @@ export async function intelligenceReport(j){
  const active=await s.workers();
  const capacity=MAX_EVENTS-head.seq;
  if((await s.head())?.hash!==head.hash)throw new Conflict("journal changed during report; refresh");
- return {state:"bounded_intelligence_report",head_hash:head.hash,events:head.seq,sources,discovery,corroboration,opportunities,learning,workforce:{active_registered_workers:active.length,proposed_action:active.length?"Review workload and experiment evidence before restructuring":"Register a deterministic worker if triage workload warrants it",automatic_restructure:false},ai:{owner_enabled:read(aiPolicy)?.enabled===true,recent_results:ai.map(r=>({event_id:r.event_id,...read(r)}))},memory:{remaining_events:capacity,rollover_required:capacity<=128},production_approved:false};
+ return {state:"bounded_intelligence_report",head_hash:head.hash,events:head.seq,sources,discovery,corroboration,opportunities,learning,plan,synthesis,workforce:{active_registered_workers:active.length,proposed_action:active.length?"Review workload and experiment evidence before restructuring":"Register a deterministic worker if triage workload warrants it",automatic_restructure:false},ai:{owner_enabled:read(aiPolicy)?.enabled===true,recent_results:ai.map(r=>({event_id:r.event_id,...read(r)}))},memory:{remaining_events:capacity,rollover_required:capacity<=128},production_approved:false};
 }
