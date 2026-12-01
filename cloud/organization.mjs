@@ -1,5 +1,6 @@
 // Deterministic specialists share the existing journal. No external calls, inferred demand or execution authority.
 import {SOURCES} from "./catalog.mjs";
+import {verifiedSignal} from "./quality.mjs";
 export const SPECIALISTS=Object.freeze([
  ["market","Market researcher"],["technology","Technology researcher"],["opportunity","Opportunity analyst"],["competition","Competitive analyst"],["finance","Financial analyst"],["critic","Strategic critic"],["experiment","Experiment designer"],["risk","Risk analyst"],["evolution","Evolution engineer"],["memory","Knowledge manager"]
 ]);
@@ -14,8 +15,8 @@ export function freshObservation(evidence,finished,now){
 export async function buildBriefing(storage,head,now,reviewAccepted){
  const sources=await Promise.all(Object.entries(SOURCES).map(async ([id,src])=>{
   const [policy,evidence,finished]=await Promise.all([storage.latestFor("research_policy","source_id",id),storage.latestFor("collected_evidence","source_id",id),storage.latestFor("research_finished","source_id",id)]);
-  const p=read(evidence),f=read(finished),enabled=read(policy)?.enabled===true,valid=enabled&&freshObservation(evidence,finished,now)&&p.source===src.url&&p.signal.series===src.series&&p.signal.geo===src.geo&&p.signal.unit===src.unit&&p.signal.publisher===src.publisher;
-  const review=valid?await storage.latestFor("review","evidence_id",evidence.event_id):null;
+  const p=read(evidence),f=read(finished),enabled=read(policy)?.enabled===true,candidate=enabled&&freshObservation(evidence,finished,now)&&await verifiedSignal(id,p);
+  const review=candidate?await storage.latestFor("review","evidence_id",evidence.event_id):null,valid=candidate&&read(review)?.verdict!=="rejected";
   return {id,enabled,valid,evidence,finish:finished,state:f?.state??"not_attempted",signal:valid?p.signal:null,reviewed:valid&&await reviewAccepted(storage,review)};
  }));
  const [cash,experiment,candidate,ai]=await Promise.all([storage.latest("cash_entry"),storage.latest("experiment_result"),storage.latest("evolution_candidate"),storage.latest("ai_policy")]);

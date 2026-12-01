@@ -38,4 +38,14 @@ test("research planning records rationale; synthesis excludes rejected evidence"
  const after=await intelligenceReport(j);assert.equal(after.synthesis.facts.length,1);assert.equal(after.synthesis.customer_demand_verified,false);
  await j.add("review",{evidence_id:r.evidence_id,verdict:"rejected",rationale:"fixture"},"reject");
  const final=await intelligenceReport(j);assert.equal(final.synthesis.facts.length,0);assert.equal(final.opportunities.length,0);
+ await j.add("schedule",{enabled:true},"s");await j.tick(Math.floor(Date.now()/3600000)*3600000);assert.equal(JSON.parse((await j.storage.latest("tick")).payload).briefing.opportunities.length,0);
+});
+
+test("daily quota blocks all authorized research plans even when cooldown is clear",async t=>{
+ const j=fixture(t);await j.initialize();const id="worldbank-internet";await j.add("research_policy",{source_id:id,enabled:true},"on");
+ for(let n=0;n<4;n++)await j.record("research_reserved",{source_id:"worldbank-gdp"},"fixture-quota-"+n,"intelligence");
+ const report=await intelligenceReport(j),p=report.plan.find(x=>x.source_id===id);
+ assert.equal(p.eligible,false);assert.equal(p.blocker,"daily_quota_reached");assert.equal(p.remaining_daily_reservations,0);
+ let calls=0;const i=new Intelligence(j,{researchEnabled:true,costApproved:true,fetcher:async()=>{calls++;throw Error("unexpected fetch");}});
+ assert.equal((await i.researchCycle(Math.floor(Date.now()/3600000)*3600000)).state,"daily_quota_reached");assert.equal(calls,0);
 });

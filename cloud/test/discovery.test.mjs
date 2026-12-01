@@ -6,7 +6,7 @@ import {Journal,DomainError} from "../core.mjs";
 import {D1Storage} from "../d1.mjs";
 import {Intelligence} from "../intelligence.mjs";
 import {DISCOVERY} from "../catalog.mjs";
-import {discoverCandidates} from "../discovery.mjs";
+import {discoverCandidates,catalogPageURL,catalogPageLimit,nextCatalogPage} from "../discovery.mjs";
 import {intelligenceReport} from "../signals.mjs";
 const doc=[{},[{id:"IT.NET.USER.ZS",name:"Existing",source:{id:"2"},sourceOrganization:"ITU"},{id:"GB.XPD.RSDV.GD.ZS",name:"Research and development expenditure",source:{id:"2"},sourceOrganization:"UNESCO Institute for Statistics",url:"https://untrusted.example/"},{id:"UNKNOWN",name:"Other dataset",source:{id:"99"},sourceOrganization:"unknown"}]];
 function fixture(t){const db=new DatabaseSync(":memory:");t.after(()=>db.close());db.exec(readFileSync(new URL("../schema.sql",import.meta.url),"utf8"));
@@ -29,4 +29,16 @@ test("Canada metadata strips links and excludes private records",()=>{
  const rows=discoverCandidates("canada-catalog",{success:true,result:{results:[base,{...base,id:"b".repeat(36),private:true}]}});
  assert.equal(rows.length,1);assert.equal(rows[0].resources,undefined);
  assert.throws(()=>discoverCandidates("canada-catalog",{success:false}),DomainError);
+});
+
+test("catalog pagination stays within approved endpoints and five-page bound",()=>{
+ assert.equal(catalogPageURL("worldbank-catalog",1),DISCOVERY["worldbank-catalog"].url);
+ assert.match(catalogPageURL("worldbank-catalog",5),/page=5$/);
+ assert.match(catalogPageURL("canada-catalog",3),/&start=6$/);
+ assert.equal(catalogPageLimit("worldbank-catalog",[{pages:"90"},[]]),5);
+ assert.equal(catalogPageLimit("canada-catalog",{result:{count:4}}),2);
+ assert.equal(nextCatalogPage({payload:JSON.stringify({state:"discovered",catalog_page:5,catalog_pages:5})}),1);
+ assert.equal(nextCatalogPage({payload:JSON.stringify({state:"discovered",catalog_page:1,catalog_pages:3})}),2);
+ assert.throws(()=>catalogPageURL("worldbank-catalog",6),DomainError);
+ assert.throws(()=>catalogPageURL("https://untrusted.example",1),DomainError);
 });
