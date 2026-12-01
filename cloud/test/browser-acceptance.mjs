@@ -23,13 +23,24 @@ const server=createServer(async(req,res)=>{try{const chunks=[];for await(const c
  }catch{res.writeHead(500);res.end("fixture error");}});
 await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
 const origin="http://127.0.0.1:"+server.address().port,profile=mkdtempSync(join(tmpdir(),"hq2-chrome-"));
-const chrome=spawn(process.env.CHROME_BIN||"google-chrome",["--headless=new","--no-sandbox","--disable-dev-shm-usage","--disable-background-networking","--no-first-run","--no-default-browser-check","--remote-debugging-port=0","--user-data-dir="+profile,"about:blank"],{stdio:"ignore"});
+// Observe the actual DevTools HTTP service rather than assuming its profile marker
+// appears promptly on every Chromium build. Keep the fixture local and ephemeral.
+const chrome=spawn(process.env.CHROME_BIN||"google-chrome",["--headless=new","--no-sandbox","--disable-dev-shm-usage","--disable-background-networking","--no-first-run","--no-default-browser-check","--remote-debugging-address=127.0.0.1","--remote-debugging-port=0","--user-data-dir="+profile,"about:blank"],{stdio:["ignore","ignore","pipe"]});
+let diagnostics="",launchError=null;
+chrome.stderr.on("data",b=>{diagnostics=(diagnostics+b.toString("utf8")).slice(-8192);});
+chrome.on("error",e=>{launchError=e;});
 const delay=ms=>new Promise(r=>setTimeout(r,ms));
-async function wait(fn,label){for(let i=0;i<100;i++){try{const r=await fn();if(r)return r;}catch{}await delay(100);}throw Error("Timed out: "+label);}
+async function wait(fn,label,timeout=10000){const until=Date.now()+timeout;while(Date.now()<until){if(launchError||chrome.exitCode!==null)throw Error("Chrome exited during "+label+": "+(launchError?.message??chrome.exitCode)+"\n"+diagnostics);try{const r=await fn();if(r)return r;}catch{}await delay(100);}throw Error("Timed out: "+label+(label==="Chrome DevTools"?"\n"+diagnostics:""));}
 let ws;
 try{
- const port=await wait(()=>Number(readFileSync(join(profile,"DevToolsActivePort"),"utf8").split("\n")[0]),"Chrome DevTools");
- const pages=await (await fetch("http://127.0.0.1:"+port+"/json/list")).json(),target=pages.find(p=>p.type==="page");
+ const target=await wait(async()=>{
+  let port=Number(diagnostics.match(/DevTools listening on ws:\/\/127\.0\.0\.1:(\d+)\//)?.[1]);
+  if(!Number.isInteger(port)||port<1){try{port=Number(readFileSync(join(profile,"DevToolsActivePort"),"utf8").split("\n")[0]);}catch{return null;}}
+  if(!Number.isInteger(port)||port<1||port>65535)return null;
+  const response=await fetch("http://127.0.0.1:"+port+"/json/list",{signal:AbortSignal.timeout(1000)});
+  if(!response.ok)return null;
+  const pages=await response.json();return pages.find(p=>p.type==="page"&&typeof p.webSocketDebuggerUrl==="string");
+ },"Chrome DevTools",30000);
  ws=new WebSocket(target.webSocketDebuggerUrl);await new Promise((resolve,reject)=>{ws.addEventListener("open",resolve,{once:true});ws.addEventListener("error",reject,{once:true});});
  let seq=0;const pending=new Map(),errors=[];
  ws.addEventListener("message",event=>{const m=JSON.parse(event.data);if(m.id){const p=pending.get(m.id);if(p){pending.delete(m.id);m.error?p.reject(Error(m.error.message)):p.resolve(m.result);}}else if(m.method==="Runtime.exceptionThrown")errors.push(m.params.exceptionDetails.text);});
