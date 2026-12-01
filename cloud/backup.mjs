@@ -54,7 +54,7 @@ export async function recoverArchive(bucket,anchor){
   const proof=await verify(s.rows,s.previous_hash,s.after+1);
   if(proof.events!==seq||proof.head_hash!==hash)throw new DomainError("segment integrity mismatch");
   pages.push(s.rows);total+=s.rows.length;bytes+=new TextEncoder().encode(canonical(s)).length;
-  if(total>MAX_EVENTS||bytes>256*1024*1024)throw new DomainError("archive capacity exceeded");
+  if(total>MAX_EVENTS||bytes>512*1024*1024)throw new DomainError("archive capacity exceeded");
   seq=s.after;hash=s.previous_hash;expected=s.previous_segment;
  }
  if(hash!==ZERO||total!==anchor.seq)throw new DomainError("archive does not reach genesis");
