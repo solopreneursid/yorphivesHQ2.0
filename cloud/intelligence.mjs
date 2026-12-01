@@ -1,4 +1,5 @@
-import {SOURCES,MODEL} from "./catalog.mjs";
+import {SOURCES,DISCOVERY,RESEARCH_TARGETS,MODEL} from "./catalog.mjs";
+import {discoverCandidates} from "./discovery.mjs";
 import {normalize} from "./signals.mjs";
 import {freshObservation} from "./organization.mjs";
 import {DomainError,Conflict,exact,str,ref,sha,acceptedReview,MAX_EVENTS,canonical} from "./core.mjs";
@@ -28,7 +29,7 @@ async function reserve(j,kind,p,key,head){
 async function dueAt(storage,sourceId,last){
  if(!last)return 0;
  const finish=await storage.latestFor("research_finished","source_id",sourceId),p=payload(finish);
- return Date.parse(last.ts)+(p?.reservation_id===last.event_id&&p.state==="failed_or_discarded"?1:6)*3600000;
+ return Date.parse(last.ts)+(p?.reservation_id===last.event_id&&p.state==="failed_or_discarded"?1:RESEARCH_TARGETS[sourceId]?.cooldown_hours??6)*3600000;
 }
 async function readBounded(response,sourceId){
  if(!response.ok||response.redirected||!/^application\/json(?:;|$)/i.test(response.headers.get("content-type")??""))throw new DomainError("unexpected source response");
@@ -37,7 +38,9 @@ async function readBounded(response,sourceId){
  let n=0;const chunks=[];
  try{while(true){const {done,value}=await reader.read();if(done)break;n+=value.length;if(n>MAX_BYTES){await reader.cancel();throw new DomainError("response exceeds limit");}chunks.push(value);}}finally{reader.releaseLock();}
  const bytes=new Uint8Array(n);let offset=0;for(const c of chunks){bytes.set(c,offset);offset+=c.length;}
- const text=new TextDecoder("utf-8",{fatal:true}).decode(bytes),signal=normalize(sourceId,JSON.parse(text));
+ const text=new TextDecoder("utf-8",{fatal:true}).decode(bytes),doc=JSON.parse(text);
+ if(Object.hasOwn(DISCOVERY,sourceId)){const candidates=discoverCandidates(sourceId,doc);return {candidates,body_sha256:await sha(text),body_bytes:n,catalog_sha256:await sha(canonical(candidates))};}
+ const signal=normalize(sourceId,doc);
  return {observation:text.slice(0,1800),body_sha256:await sha(text),body_bytes:n,signal,signal_sha256:await sha(canonical(signal)),attribution:SOURCES[sourceId].attribution};
 }
 export class WorkersAIProvider{
@@ -53,29 +56,32 @@ export class Intelligence{
   Object.assign(this,{j,fetcher,provider,researchEnabled,aiEnabled,costApproved});
  }
  async collect(source_id,request_id,scheduleId=undefined){
-  if(!this.costApproved||!this.researchEnabled||typeof source_id!=="string"||!Object.hasOwn(SOURCES,source_id))throw new DomainError("research deployment gate closed");
+  if(!this.costApproved||!this.researchEnabled||typeof source_id!=="string"||!Object.hasOwn(RESEARCH_TARGETS,source_id))throw new DomainError("research deployment gate closed");
   const j=this.j,head=await j.storage.head(),policy=await gate(j,"research_policy","source_id",source_id);
   await checkSchedule(j,scheduleId);
   const last=await j.storage.latestFor("research_reserved","source_id",source_id);
   if(last&&Date.now()<await dueAt(j.storage,source_id,last))throw new DomainError("source cooldown");
   const reserved=await reserve(j,"research_reserved",{source_id,policy_id:policy.event_id},"research:"+keyOk(request_id),head);
-  let outcome={reservation_id:reserved.event_id,source_id,state:"failed_or_discarded"};
+  let outcome={reservation_id:reserved.event_id,source_id,state:"failed_or_discarded"},finishHead;
   let stage="fetch";const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),10000);
   try{
    const fetcher=this.fetcher;
-   const response=await fetcher(SOURCES[source_id].url,{method:"GET",redirect:"manual",headers:{accept:"application/json"},signal:controller.signal});
+   const response=await fetcher(RESEARCH_TARGETS[source_id].url,{method:"GET",redirect:"manual",headers:{accept:"application/json"},signal:controller.signal});
    if(!response.ok){stage="http_"+response.status;throw new DomainError("source HTTP error");}
    stage="response_validation";const body=await readBounded(response,source_id),currentHead=await j.storage.head();stage="authorization_or_write";
    await checkSchedule(j,scheduleId);
    if((await gate(j,"research_policy","source_id",source_id)).event_id!==policy.event_id)throw new DomainError("authorization changed");
+   if(Object.hasOwn(DISCOVERY,source_id)){
+    outcome={...outcome,state:"discovered",...body,source:DISCOVERY[source_id].url,metadata_only:true,authorization:"none"};finishHead=currentHead.hash;
+   }else{
    const prior=await j.storage.latestFor("collected_evidence","source_id",source_id);
    if(prior&&payload(prior).signal_sha256===body.signal_sha256)outcome={...outcome,state:"duplicate",evidence_id:prior.event_id,signal_sha256:body.signal_sha256};
    else{
     const e=await j.record("collected_evidence",{...body,source:SOURCES[source_id].url,source_id,origin:"public_https_excerpt",verified:false,retrieved_at:new Date().toISOString(),reservation_id:reserved.event_id},"body:"+reserved.event_id,"intelligence",currentHead.hash);
     outcome={...outcome,state:"collected",evidence_id:e.event.event_id};
-   }
+   }}
   }catch(e){outcome.state="failed_or_discarded";outcome.reason=stage;if(stage==="fetch")outcome.failure_type=controller.signal.aborted?"timeout":/illegal invocation/i.test(String(e?.message??""))?"invalid_receiver":e?.name==="TypeError"?"network_or_runtime_type_error":"fetch_error";}finally{clearTimeout(timer);}
-  await j.record("research_finished",outcome,"finish:"+reserved.event_id,"intelligence");
+  await j.record("research_finished",outcome,"finish:"+reserved.event_id,"intelligence",finishHead);
   return outcome;
  }
  async qualified(policy){
@@ -133,7 +139,7 @@ export class Intelligence{
   if(!this.costApproved||!this.researchEnabled)return {state:"disabled"};
   const prefix="research:cron-"+String(slot)+"-";
   if((await this.j.storage.byKind("research_reserved",8)).some(r=>r.idempotency_key.startsWith(prefix)))return {state:"slot_already_reserved"};
-  const ids=Object.keys(SOURCES),candidates=[];
+  const ids=Object.keys(RESEARCH_TARGETS),candidates=[];
   for(const id of ids){const p=await this.j.storage.latestFor("research_policy","source_id",id);if(!payload(p)?.enabled)continue;const last=await this.j.storage.latestFor("research_reserved","source_id",id),at=last?Date.parse(last.ts):0;if(Date.now()>=await dueAt(this.j.storage,id,last))candidates.push({id,at});}
   candidates.sort((a,b)=>a.at-b.at||a.id.localeCompare(b.id));
   if(!candidates.length)return {state:"no_due_source"};

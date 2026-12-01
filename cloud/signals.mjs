@@ -1,4 +1,4 @@
-import {SOURCES} from "./catalog.mjs";
+import {SOURCES,DISCOVERY} from "./catalog.mjs";
 import {freshObservation} from "./organization.mjs";
 import {DomainError,Conflict,acceptedReview,MAX_EVENTS} from "./core.mjs";
 const read=r=>r?JSON.parse(r.payload):null;
@@ -63,6 +63,12 @@ export async function intelligenceReport(j){
  }
  const corroboration=[];
  for(let i=0;i<signals.length;i++)for(let k=i+1;k<signals.length;k++)corroboration.push({first:signals[i].id,second:signals[k].id,...compareSignals(signals[i].signal,signals[k].signal)});
+ const discovery=[];
+ for(const [id,source] of Object.entries(DISCOVERY)){
+  const policy=await s.latestFor("research_policy","source_id",id),finish=await s.latestFor("research_finished","source_id",id),p=read(finish),enabled=read(policy)?.enabled===true;
+  const age=finish?now-Date.parse(finish.ts):Infinity;
+  discovery.push({source_id:id,publisher:source.publisher,origin:source.origin,terms:source.terms,enabled,last_collection:p?.state??"not_attempted",last_reason:p?.reason??null,metadata_only:true,candidates:enabled&&p?.state==="discovered"&&age>=0&&age<=30*86400000?p.candidates:[],authorization:"none"});
+ }
  const aiPolicy=await s.latest("ai_policy"),ai=await s.byKind("ai_finished",8);
  const experiments=await s.byKind("experiment_result",8),learning=[];
  for(const r of experiments){
@@ -73,5 +79,5 @@ export async function intelligenceReport(j){
  const active=await s.workers();
  const capacity=MAX_EVENTS-head.seq;
  if((await s.head())?.hash!==head.hash)throw new Conflict("journal changed during report; refresh");
- return {state:"bounded_intelligence_report",head_hash:head.hash,events:head.seq,sources,corroboration,opportunities,learning,workforce:{active_registered_workers:active.length,proposed_action:active.length?"Review workload and experiment evidence before restructuring":"Register a deterministic worker if triage workload warrants it",automatic_restructure:false},ai:{owner_enabled:read(aiPolicy)?.enabled===true,recent_results:ai.map(r=>({event_id:r.event_id,...read(r)}))},memory:{remaining_events:capacity,rollover_required:capacity<=128},production_approved:false};
+ return {state:"bounded_intelligence_report",head_hash:head.hash,events:head.seq,sources,discovery,corroboration,opportunities,learning,workforce:{active_registered_workers:active.length,proposed_action:active.length?"Review workload and experiment evidence before restructuring":"Register a deterministic worker if triage workload warrants it",automatic_restructure:false},ai:{owner_enabled:read(aiPolicy)?.enabled===true,recent_results:ai.map(r=>({event_id:r.event_id,...read(r)}))},memory:{remaining_events:capacity,rollover_required:capacity<=128},production_approved:false};
 }

@@ -57,5 +57,8 @@ export async function buildBriefing(storage,head,now,reviewAccepted){
  if(!read(ai)?.enabled)priority("ai","Keep AI activation separate","Managed inference requires explicit opt-in and a verified cost policy.");
  if(head.seq>=16000&&head.seq<=16384)priority("memory","Journal continuation approaching","The next immutable segment continues the existing hash chain; monitor verified backups.");
  if(head.seq>=32384)priority("memory","Journal capacity nearing its next hard limit","A further continuation migration and recovery test are required.");
- return {version:1,basis_seq:head.seq,basis_hash:head.hash,mode:"deterministic_specialist_analysis",roles,priorities,opportunities,authorization:"none",external_spend_paise:0};
+ // Select the next lead from actual evidence gaps and reviewed outcomes; permissions stay fixed.
+ const lead=failed.length?"evolution":!valid.length?"market":experiment&&outcomeCurrent?"experiment":opportunities.some(o=>!o.reviewed)?"critic":opportunities.length?"opportunity":"market";
+ const coordination={lead,on_demand:roles.filter(r=>r.state==="waiting").map(r=>r.id),reason:failed.length?"source_failure":!valid.length?"missing_evidence":experiment&&outcomeCurrent?"reviewed_experiment_outcome":opportunities.some(o=>!o.reviewed)?"evidence_review_needed":"research_validation",authorization:"none"};
+ return {version:1,coordination,basis_seq:head.seq,basis_hash:head.hash,mode:"deterministic_specialist_analysis",roles,priorities,opportunities,authorization:"none",external_spend_paise:0};
 }

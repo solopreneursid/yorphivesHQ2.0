@@ -1,7 +1,7 @@
 // Portable, provider-neutral journal and record-only intelligence domain.
-import {SOURCES} from "./catalog.mjs";
+import {RESEARCH_TARGETS} from "./catalog.mjs";
 import {buildBriefing} from "./organization.mjs";
-export const RELEASE="0.26.0";
+export const RELEASE="0.27.0";
 export const FIRST_SEGMENT_LIMIT=16384;
 export const MAX_EVENTS=32768;
 export const ZERO="0".repeat(64);
@@ -25,7 +25,7 @@ export function command(kind,p){
  case "evidence":exact(p,["source","observation"]);return {source:str(p.source,500),observation:str(p.observation,2000),origin:"owner_supplied",verified:false};
  case "review":exact(p,["evidence_id","verdict","rationale"]);if(!["accepted","rejected"].includes(p.verdict))throw new DomainError("invalid verdict");return {evidence_id:ref(p.evidence_id),verdict:p.verdict,rationale:str(p.rationale),assurance:"authenticated_owner_attestation",independence_verified:false};
  case "worker":exact(p,["name","role"]);return {name:str(p.name,80),role:str(p.role,200),capabilities:["intelligence_review"],mode:"deterministic_only"};
- case "research_policy":exact(p,["source_id","enabled"]);if(typeof p.source_id!=="string"||!Object.hasOwn(SOURCES,p.source_id)||typeof p.enabled!=="boolean")throw new DomainError("unknown source or switch");return {source_id:p.source_id,enabled:p.enabled,authorization:"owner_opt_in"};
+ case "research_policy":exact(p,["source_id","enabled"]);if(typeof p.source_id!=="string"||!Object.hasOwn(RESEARCH_TARGETS,p.source_id)||typeof p.enabled!=="boolean")throw new DomainError("unknown source or switch");return {source_id:p.source_id,enabled:p.enabled,authorization:"owner_opt_in"};
  case "ai_policy":exact(p,["enabled"]);if(typeof p.enabled!=="boolean")throw new DomainError("invalid switch");return {enabled:p.enabled,scope:"collected_public_evidence_only",authorization:"owner_opt_in"};
  case "schedule":exact(p,["enabled"]);if(typeof p.enabled!=="boolean")throw new DomainError("invalid switch");return {enabled:p.enabled,interval_seconds:3600,authorization:"owner_opt_in"};
  case "hypothesis":exact(p,["title","evidence_id","counterargument","validation"]);return {title:str(p.title,160),evidence_id:ref(p.evidence_id),counterargument:str(p.counterargument),validation:str(p.validation),verified:false,authorization:"none"};
@@ -117,6 +117,9 @@ export class Journal {
   const workers=await this.storage.workers();
   const assigned=workers.length?workers[Math.floor(slot/3600000)%workers.length].event_id:null;
   const briefing=await buildBriefing(this.storage,head,Date.now(),acceptedReview);
+  // Reorder the bounded worklist based on the current lead; preserve its complete membership.
+  if(briefing.coordination.lead==="critic"||briefing.coordination.lead==="market")actions.sort((a,b)=>Number(a.kind!=="review_evidence")-Number(b.kind!=="review_evidence"));
+  else if(briefing.coordination.lead==="opportunity"||briefing.coordination.lead==="experiment")actions.sort((a,b)=>Number(a.kind!=="consider_hypothesis")-Number(b.kind!=="consider_hypothesis"));
   const payload={briefing,slot,next_cursor:rows.at(-1)?.seq??0,policy_id:policy.event_id,worker_id:assigned,actions,mode:"deterministic_triage",authorization:"none",external_spend_paise:0};
   const written=await this.record("tick",payload,key,"scheduler",head.hash);
   if(!written.created)return {state:"duplicate"};
