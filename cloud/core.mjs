@@ -23,7 +23,18 @@ export function exact(o,keys){if(!o||typeof o!=="object"||Array.isArray(o)||Obje
 export function ref(v){if(typeof v!=="string"||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(v))throw new DomainError("invalid record ID");return v;}
 export function command(kind,p){
  switch(kind){
- case "evidence":exact(p,["source","observation"]);return {source:str(p.source,500),observation:str(p.observation,2000),origin:"owner_supplied",verified:false};
+ case "evidence":{
+  const typed=Object.hasOwn(p??{},"market");exact(p,typed?["source","observation","market"]:["source","observation"]);
+  const base={source:str(p.source,500),observation:str(p.observation,2000),origin:"owner_supplied",verified:false};
+  if(!typed)return base;
+  const m=exact(p.market,["hypothesis_id","dimension","lineage","observed_on","outcome"]);
+  if(!["buyer_problem","alternatives_gap","willingness_to_pay","distribution","delivery_economics"].includes(m.dimension)||!["supports","contradicts","unclear"].includes(m.outcome))throw new DomainError("invalid market evidence classification");
+  const day=m.observed_on,ms=typeof day==="string"?Date.parse(day):NaN;
+  if(typeof day!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(day)||!Number.isFinite(ms)||new Date(ms).toISOString().slice(0,10)!==day||ms>Date.now())throw new DomainError("invalid observation date");
+  const lineage=str(m.lineage,160).normalize("NFKC").toLowerCase().replace(/\s+/g," ").trim();
+  if(!lineage||lineage.length>160)throw new DomainError("invalid declared lineage");
+  return {...base,market:{hypothesis_id:ref(m.hypothesis_id),dimension:m.dimension,lineage,observed_on:day,outcome:m.outcome}};
+ }
  case "review":exact(p,["evidence_id","verdict","rationale"]);if(!["accepted","rejected"].includes(p.verdict))throw new DomainError("invalid verdict");return {evidence_id:ref(p.evidence_id),verdict:p.verdict,rationale:str(p.rationale),assurance:"authenticated_owner_attestation",independence_verified:false};
  case "worker":exact(p,["name","role"]);return {name:str(p.name,80),role:str(p.role,200),capabilities:["intelligence_review"],mode:"deterministic_only"};
  case "research_policy":exact(p,["source_id","enabled"]);if(typeof p.source_id!=="string"||!Object.hasOwn(RESEARCH_TARGETS,p.source_id)||typeof p.enabled!=="boolean")throw new DomainError("unknown source or switch");return {source_id:p.source_id,enabled:p.enabled,authorization:"owner_opt_in"};
@@ -88,6 +99,10 @@ export class Journal {
     if(!await acceptedReview(this.storage,review))throw new DomainError("reviewed evidence required");
     payload={...payload,review_id:review.event_id};
    }
+  }
+  if(kind==="evidence"&&payload.market){
+   const h=await this.storage.byId(payload.market.hypothesis_id);
+   if(h?.kind!=="hypothesis")throw new DomainError("unknown market hypothesis");
   }
   if(kind==="critique"||kind==="lesson"){
    const h=await this.storage.byId(payload.hypothesis_id);

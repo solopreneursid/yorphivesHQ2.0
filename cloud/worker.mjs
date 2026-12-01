@@ -5,6 +5,7 @@ import {business,reconcile} from "./business.mjs";
 import {issueSession,sessionValid,revokeSession,clearSessionCookie,readSessionCookie} from "./session.mjs";
 import {backupStep,backupStatus,verifyLatestBackup} from "./backup.mjs";
 import {intelligenceReport} from "./signals.mjs";
+import {marketAssessment} from "./market-assessment.mjs";
 import {page,script} from "./console.mjs";
 import {loginPage,appPage,founderScript} from "./founder.mjs";
 import {founderRecords} from "./founder-records.mjs";
@@ -92,6 +93,7 @@ export default {
    if(req.method==="GET"&&p==="/api/status"){const service=intelligence(j,env),policy=await j.storage.latest("ai_policy"),qualified=!!service.provider&&service.aiEnabled&&service.costApproved&&!!policy&&JSON.parse(policy.payload).enabled&&await service.qualified(policy);return json({...await j.status(),live_inference_verified:qualified,ai_qualification_suite:SUITE,deployment:{rate_limit_required:env.HQ2_REQUIRE_RATE_LIMIT==="true",rate_limit_bound:!!env.HQ2_RATE_LIMIT,scheduling_enabled:env.HQ2_SCHEDULE_ENABLED==="true",research_enabled:env.HQ2_RESEARCH_ENABLED==="true",ai_enabled:env.HQ2_AI_ENABLED==="true",ai_bound:!!service.provider,ai_isolation:isolationState(env),cost_approved:env.HQ2_COST_APPROVED==="true"}});}
    if(req.method==="GET"&&p==="/api/founder/records")return json(await founderRecords(j));
    if(req.method==="GET"&&p==="/api/intelligence/report")return json(await intelligenceReport(j));
+   if(req.method==="GET"&&p==="/api/market/assessment")return json(await marketAssessment(j));
    if(req.method==="GET"&&p==="/api/backup/verify"){if(!env.HQ2_BACKUP)return json({state:"not_bound",latest_segment_verified:false});return json(await verifyLatestBackup(j,env.HQ2_BACKUP));}
    if(req.method==="GET"&&p==="/api/backup/status"){if(!env.HQ2_BACKUP)return json({state:"not_bound"});return json(await backupStatus(env.HQ2_BACKUP));}
    if(req.method==="POST"&&p==="/api/backup"){if(!env.HQ2_BACKUP||env.HQ2_BACKUP_ENABLED!=="true")throw new DomainError("backup gate closed");return json(await backupStep(j,env.HQ2_BACKUP));}

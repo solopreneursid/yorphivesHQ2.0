@@ -11,6 +11,7 @@ export class D1Storage {
  async count(kind){return (await this.query("SELECT count(*) AS n FROM hq2_journal_v4 WHERE kind=?",kind).first()).n;}
  async rows(after,limit){return (await this.query("SELECT * FROM hq2_journal_v4 WHERE seq>? ORDER BY seq LIMIT ?",after,limit).all()).results;}
  async evidenceAfter(after,limit){return (await this.query("SELECT * FROM hq2_journal_v4 WHERE kind IN ('evidence','collected_evidence') AND seq>? ORDER BY seq LIMIT ?",after,limit).all()).results;}
+ async marketEvidence(limit){return (await this.query("SELECT * FROM hq2_journal_v4 WHERE kind=\'evidence\' AND json_type(payload,\'$.market\')=\'object\' ORDER BY seq DESC LIMIT ?",limit).all()).results;}
  async recentEvidence(limit){return (await this.query("SELECT * FROM hq2_journal_v4 WHERE kind IN ('evidence','collected_evidence') ORDER BY seq DESC LIMIT ?",limit).all()).results;}
  async workers(){return (await this.query("SELECT w.* FROM hq2_journal_v4 w WHERE w.kind='worker' AND NOT EXISTS (SELECT 1 FROM hq2_journal_v4 r WHERE r.kind='worker_reduction' AND json_extract(r.payload,'$.worker_id')=w.event_id AND NOT EXISTS (SELECT 1 FROM hq2_journal_v4 b WHERE b.kind='worker_rollback' AND json_extract(b.payload,'$.reduction_id')=r.event_id)) ORDER BY w.seq LIMIT 16").all()).results;}
  async countActorSince(kind,actor,since){return (await this.query("SELECT count(*) AS n FROM hq2_journal_v4 WHERE kind=? AND actor=? AND ts>=?",kind,actor,since).first()).n;}
