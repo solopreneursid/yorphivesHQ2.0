@@ -10,8 +10,9 @@ import {loginPage,appPage,founderScript} from "./founder.mjs";
 import {founderRecords} from "./founder-records.mjs";
 import {portableScript} from "./portable.mjs";
 import {enroll,revoke,attest} from "./reviewers.mjs";
-import {Intelligence,WorkersAIProvider} from "./intelligence.mjs";
-function intelligence(j,env){return new Intelligence(j,{provider:env.HQ2_AI?new WorkersAIProvider(env.HQ2_AI):null,researchEnabled:env.HQ2_RESEARCH_ENABLED==="true",aiEnabled:env.HQ2_AI_ENABLED==="true",costApproved:env.HQ2_COST_APPROVED==="true"});}
+import {Intelligence} from "./intelligence.mjs";
+import {providerFor,isolationState,SUITE} from "./inference-provider.mjs";
+function intelligence(j,env){return new Intelligence(j,{provider:providerFor(env),researchEnabled:env.HQ2_RESEARCH_ENABLED==="true",aiEnabled:env.HQ2_AI_ENABLED==="true",costApproved:env.HQ2_COST_APPROVED==="true"});}
 const headers={"cache-control":"no-store","x-robots-tag":"noindex, nofollow","x-content-type-options":"nosniff","x-frame-options":"DENY","referrer-policy":"no-referrer","cross-origin-resource-policy":"same-origin","content-security-policy":"default-src 'none'; style-src 'unsafe-inline'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"};
 const json=(v,status=200,extra={})=>new Response(JSON.stringify(v),{status,headers:{...headers,"content-type":"application/json; charset=utf-8",...extra}});
 async function throttle(env){
@@ -88,7 +89,7 @@ export default {
    if(!passwordOK&&!await sessionValid(env.HQ2_DB,req,env.HQ2_OWNER_TOKEN))return json({error:"owner authentication required"},401);
    if(!env.HQ2_DB)return json({error:"database binding unavailable"},503);
    const j=new Journal(new D1Storage(env.HQ2_DB));
-   if(req.method==="GET"&&p==="/api/status")return json({...await j.status(),deployment:{rate_limit_required:env.HQ2_REQUIRE_RATE_LIMIT==="true",rate_limit_bound:!!env.HQ2_RATE_LIMIT,scheduling_enabled:env.HQ2_SCHEDULE_ENABLED==="true",research_enabled:env.HQ2_RESEARCH_ENABLED==="true",ai_enabled:env.HQ2_AI_ENABLED==="true",ai_bound:!!env.HQ2_AI,cost_approved:env.HQ2_COST_APPROVED==="true"}});
+   if(req.method==="GET"&&p==="/api/status"){const service=intelligence(j,env),policy=await j.storage.latest("ai_policy"),qualified=!!service.provider&&service.aiEnabled&&service.costApproved&&!!policy&&JSON.parse(policy.payload).enabled&&await service.qualified(policy);return json({...await j.status(),live_inference_verified:qualified,ai_qualification_suite:SUITE,deployment:{rate_limit_required:env.HQ2_REQUIRE_RATE_LIMIT==="true",rate_limit_bound:!!env.HQ2_RATE_LIMIT,scheduling_enabled:env.HQ2_SCHEDULE_ENABLED==="true",research_enabled:env.HQ2_RESEARCH_ENABLED==="true",ai_enabled:env.HQ2_AI_ENABLED==="true",ai_bound:!!service.provider,ai_isolation:isolationState(env),cost_approved:env.HQ2_COST_APPROVED==="true"}});}
    if(req.method==="GET"&&p==="/api/founder/records")return json(await founderRecords(j));
    if(req.method==="GET"&&p==="/api/intelligence/report")return json(await intelligenceReport(j));
    if(req.method==="GET"&&p==="/api/backup/verify"){if(!env.HQ2_BACKUP)return json({state:"not_bound",latest_segment_verified:false});return json(await verifyLatestBackup(j,env.HQ2_BACKUP));}

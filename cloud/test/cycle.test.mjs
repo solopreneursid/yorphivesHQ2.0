@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {DatabaseSync} from "node:sqlite";
 import {readFileSync} from "node:fs";
-import {Journal} from "../core.mjs";
+import {Journal,sha,canonical} from "../core.mjs";
 import {D1Storage} from "../d1.mjs";
 import {Intelligence} from "../intelligence.mjs";
 import {runCycle} from "../worker.mjs";
@@ -37,7 +37,8 @@ test("all five source observations and sixteen triage actions fit the journal li
  const {j}=fixture(t);await j.initialize();await j.add("schedule",{enabled:true},"s");
  for(const [id,src] of Object.entries(SOURCES)){
   await j.add("research_policy",{source_id:id,enabled:true},id);
-  const e=await j.record("collected_evidence",{source:SOURCES[id].url,source_id:id,signal_sha256:"a".repeat(64),retrieved_at:new Date().toISOString(),signal:{series:src.series,metric:src.metric,geo:src.geo,unit:src.unit,publisher:src.publisher,points:[{period:"2025",value:"10"},{period:"2024",value:"9"}]}},id+"-fixture","intelligence");
+  const signal={series:src.series,metric:src.metric,geo:src.geo,unit:src.unit,frequency:src.frequency,origin:src.origin,publisher:src.publisher,points:[{period:src.frequency==="annual"?"2025":"2025-02",value:"10"},{period:src.frequency==="annual"?"2024":"2025-01",value:"9"}]};
+  const e=await j.record("collected_evidence",{source:SOURCES[id].url,source_id:id,signal_sha256:await sha(canonical(signal)),retrieved_at:new Date().toISOString(),signal},id+"-fixture","intelligence");
   await j.add("review",{evidence_id:e.event.event_id,verdict:"accepted",rationale:"fixture"},id+"-review");
  }
  for(let i=0;i<11;i++){const e=await j.add("evidence",{source:"fixture",observation:"fixture"},"e"+i);await j.add("review",{evidence_id:e.event.event_id,verdict:"accepted",rationale:"fixture"},"r"+i);}

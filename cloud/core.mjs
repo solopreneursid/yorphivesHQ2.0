@@ -1,7 +1,7 @@
 // Portable, provider-neutral journal and record-only intelligence domain.
 import {RESEARCH_TARGETS} from "./catalog.mjs";
 import {buildBriefing} from "./organization.mjs";
-export const RELEASE="0.27.1";
+export const RELEASE="0.28.0";
 export const FIRST_SEGMENT_LIMIT=16384;
 export const MAX_EVENTS=32768;
 export const ZERO="0".repeat(64);

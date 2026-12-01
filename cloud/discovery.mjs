@@ -22,3 +22,18 @@ export function discoverCandidates(id,doc){
  }
  return [...new Map(candidates.map(c=>[c.id,c])).values()].sort((a,b)=>a.id.localeCompare(b.id)).slice(0,5);
 }
+
+// Advance within the authorized catalog, never to a URL supplied by a catalog record.
+export function catalogPageURL(id,page){
+ if(!Object.hasOwn(DISCOVERY,id)||!Number.isSafeInteger(page)||page<1||page>5)throw new DomainError("invalid catalog page");
+ const u=DISCOVERY[id].url;if(page===1)return u;
+ return DISCOVERY[id].format==="wdi_catalog"?u.replace(/page=1$/,"page="+page):u+"&start="+((page-1)*3);
+}
+export function catalogPageLimit(id,doc){
+ const n=DISCOVERY[id].format==="wdi_catalog"?Number(doc?.[0]?.pages):Math.ceil(Number(doc?.result?.count)/3);
+ return Number.isSafeInteger(n)&&n>=1?Math.min(n,5):1;
+}
+export function nextCatalogPage(finish){
+ const p=finish?JSON.parse(finish.payload):null;
+ return p?.state==="discovered"&&Number.isSafeInteger(p.catalog_page)&&Number.isSafeInteger(p.catalog_pages)&&p.catalog_page>=1&&p.catalog_pages>=p.catalog_page&&p.catalog_pages<=5?p.catalog_page%p.catalog_pages+1:1;
+}
