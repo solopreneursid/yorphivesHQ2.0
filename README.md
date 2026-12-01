@@ -1,4 +1,19 @@
-# yorphivesHQ2.0 — 0.15.0
+# yorphivesHQ2.0
+
+Independent greenfield strategic intelligence system for YorpHives.
+
+## Current release tracks
+
+| Track | Source release | Purpose |
+| --- | --- | --- |
+| Cloud runtime | 0.28.0 | Remote staging, founder workspace, bounded scheduled research and intelligence |
+| Portable Python foundation | 0.15.0 | Local reference implementation and offline engineering tools |
+
+The release source of truth for remote operation is [cloud/core.mjs](cloud/core.mjs); see [cloud runtime release history and deployment gates](docs/cloud-runtime.md). The Python version below does not describe the hosted system. A source release is not proof of deployment or production acceptance. Stage I is still gated on isolated live model qualification, independently corroborated market evidence, actual customer validation, and independent recovery.
+
+The default branch is the integration branch; historical validation branches must be compared against it before any merge. Preserve existing founder secrets, journal data and cost gates. Do not provision paid services or activate inference based on this README.
+
+## Portable Python foundation — 0.15.0
 
 Independent greenfield strategic intelligence foundation. Nothing is imported from any existing YorpHives implementation. See `docs/foundational-definition.md` for the user-supplied governing specification.
 
