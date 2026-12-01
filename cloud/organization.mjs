@@ -49,12 +49,13 @@ export async function buildBriefing(storage,head,now,reviewAccepted){
  role("experiment",opportunities.length||experiment?"completed":"waiting",experiment?learning:opportunities.length?"Desk-research validation sequence prepared; no external experiment executed.":"No evidence-bound question or experimental result yet.",[...opportunities.map(x=>x.evidence_id),experiment?.event_id]);
  role("risk","completed","External execution and spending authority remain disabled; managed inference requires separate authorization and deployment controls.",[ai?.event_id]);
  role("evolution",failed.length||candidate?"completed":"waiting",failed.length?"Investigate source transport and response diagnostics before changing adapters. This is a repair recommendation, not a validated deployment.":candidate?"An evolution candidate exists; independent release gates still required.":"No new repair evidence or evolution candidate.",[...failed.map(x=>x.finish?.event_id),candidate?.event_id]);
- role("memory","completed","Journal contains "+head.seq+" immutable records. No deletion or autonomous rollover authorized.");
+ role("memory","completed","Journal contains "+head.seq+" immutable records in "+(head.seq>16384?"two segments":"the original segment")+". No historical records are deleted.");
  if(failed.length)priority("repair","Resolve research acquisition failures","Inspect safe failure diagnostics; retry within the bounded source quota.",failed.map(x=>x.finish?.event_id));
  if(!valid.length)priority("collect","Collect first validated public observations","No strategic recommendation is supported yet.");
  if(opportunities.length)priority("validate","Investigate the strongest research questions","Ranked by evidence checks, not by commercial attractiveness. Direct customer evidence is missing.",opportunities.map(x=>x.evidence_id));
  if(experiment)priority("learning","Review the experimental outcome",learning,[experiment.event_id]);
  if(!read(ai)?.enabled)priority("ai","Keep AI activation separate","Managed inference requires explicit opt-in and a verified cost policy.");
- if(head.seq>=16000)priority("memory","Prepare memory rollover","Preserve history and test recovery before expanding capacity.");
+ if(head.seq>=16000&&head.seq<=16384)priority("memory","Journal continuation approaching","The next immutable segment continues the existing hash chain; monitor verified backups.");
+ if(head.seq>=32384)priority("memory","Journal capacity nearing its next hard limit","A further continuation migration and recovery test are required.");
  return {version:1,basis_seq:head.seq,basis_hash:head.hash,mode:"deterministic_specialist_analysis",roles,priorities,opportunities,authorization:"none",external_spend_paise:0};
 }

@@ -1,6 +1,6 @@
 import {SOURCES} from "./catalog.mjs";
 import {freshObservation} from "./organization.mjs";
-import {DomainError,Conflict,acceptedReview} from "./core.mjs";
+import {DomainError,Conflict,acceptedReview,MAX_EVENTS} from "./core.mjs";
 const read=r=>r?JSON.parse(r.payload):null;
 function point(period,value,source){
  if(typeof value==="string"&&!/^-?\d+(?:\.\d+)?$/.test(value))return null;
@@ -71,7 +71,7 @@ export async function intelligenceReport(j){
   learning.push({result_id:r.event_id,experiment_id:p.experiment_id,threshold_met:p.threshold_met,review_current:usable,recommendation:usable?(p.threshold_met?"Investigate replication before expanding":"Reassess hypothesis before further investment"):"Reassess result evidence",independently_verified:false});
  }
  const active=await s.workers();
- const capacity=16384-head.seq;
+ const capacity=MAX_EVENTS-head.seq;
  if((await s.head())?.hash!==head.hash)throw new Conflict("journal changed during report; refresh");
  return {state:"bounded_intelligence_report",head_hash:head.hash,events:head.seq,sources,corroboration,opportunities,learning,workforce:{active_registered_workers:active.length,proposed_action:active.length?"Review workload and experiment evidence before restructuring":"Register a deterministic worker if triage workload warrants it",automatic_restructure:false},ai:{owner_enabled:read(aiPolicy)?.enabled===true,recent_results:ai.map(r=>({event_id:r.event_id,...read(r)}))},memory:{remaining_events:capacity,rollover_required:capacity<=128},production_approved:false};
 }

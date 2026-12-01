@@ -1,8 +1,9 @@
 // Portable, provider-neutral journal and record-only intelligence domain.
 import {SOURCES} from "./catalog.mjs";
 import {buildBriefing} from "./organization.mjs";
-export const RELEASE="0.25.1";
-export const MAX_EVENTS=16384;
+export const RELEASE="0.26.0";
+export const FIRST_SEGMENT_LIMIT=16384;
+export const MAX_EVENTS=32768;
 export const ZERO="0".repeat(64);
 export const POLICY=Object.freeze({project:"yorphivesHQ2.0",format:"cloud-journal-v4",autonomy:2,external_budget_paise:0,external_execution:false,managed_inference:"public_only_explicit_opt_in"});
 const encoder=new TextEncoder();
@@ -123,7 +124,7 @@ export class Journal {
  }
  async status(){
   const head=await this.storage.head(),schedule=await this.storage.latest("schedule"),tick=await this.storage.latest("tick");
-  return {release:RELEASE,mode:"cloud_runtime",initialized:!!head,events:head?.seq??0,head_hash:head?.hash??ZERO,schedule_enabled:schedule?JSON.parse(schedule.payload).enabled:false,last_tick:tick?JSON.parse(tick.payload):null,capacity:MAX_EVENTS,policy:POLICY,live_inference_verified:false,full_chain_verified:false};
+  return {release:RELEASE,mode:"cloud_runtime",initialized:!!head,events:head?.seq??0,head_hash:head?.hash??ZERO,schedule_enabled:schedule?JSON.parse(schedule.payload).enabled:false,last_tick:tick?JSON.parse(tick.payload):null,capacity:MAX_EVENTS,memory_segment:head?.seq>FIRST_SEGMENT_LIMIT?2:1,first_segment_limit:FIRST_SEGMENT_LIMIT,policy:POLICY,live_inference_verified:false,full_chain_verified:false};
  }
  async exportPage(after,limit){
   if(!Number.isSafeInteger(after)||after<0||!Number.isSafeInteger(limit)||limit<1||limit>32)throw new DomainError("invalid page");
