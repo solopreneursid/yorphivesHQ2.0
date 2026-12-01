@@ -43,6 +43,21 @@ jobs:
         run: node --experimental-sqlite --test cloud/test/*.test.mjs
       - name: Founder browser acceptance on isolated SQLite runtime
         run: node --experimental-sqlite cloud/test/browser-acceptance.mjs
+      - name: Bounded baseline and candidate comparison
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$BASE_SHA" =~ ^[a-f0-9]{40}$ ]]
+          git fetch --depth=1 origin "$BASE_SHA"
+          git worktree add --detach "$RUNNER_TEMP/hq2-baseline" "$BASE_SHA"
+          test "$(git -C "$RUNNER_TEMP/hq2-baseline" rev-parse HEAD)" = "$BASE_SHA"
+          timeout 30s node --experimental-sqlite --max-old-space-size=128 cloud/test/benchmark.mjs "$RUNNER_TEMP/hq2-baseline" > /tmp/hq2-base.json
+          timeout 30s node --experimental-sqlite --max-old-space-size=128 cloud/test/benchmark.mjs . > /tmp/hq2-candidate.json
+          cat /tmp/hq2-base.json /tmp/hq2-candidate.json
+          python3 -c 'import json; a=json.load(open("/tmp/hq2-base.json")); b=json.load(open("/tmp/hq2-candidate.json")); assert a["events"]==b["events"]==512; assert b["cpu_us"]<=a["cpu_us"]*3+50000; assert b["peak_kib"]<=a["peak_kib"]*1.5+32768; print("Bounded candidate comparison passed (regression guard, not independent certification).")'
   hosted-smoke:
     runs-on: ubuntu-latest
     timeout-minutes: 2

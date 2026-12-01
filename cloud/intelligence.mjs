@@ -46,7 +46,9 @@ async function readBounded(response,sourceId){
 export class WorkersAIProvider{
  constructor(binding){this.binding=binding;}
  async complete(prompt){
+  if(typeof prompt!=="string"||new TextEncoder().encode(prompt).length>4096)throw new DomainError("inference prompt exceeds budget");
   const result=await this.binding.run(MODEL,{prompt,max_tokens:256,temperature:0.01});
+  if(Array.isArray(result?.tool_calls)&&result.tool_calls.length)throw new DomainError("model tool calls prohibited");
   if(typeof result?.response!=="string"||result.response.length>4096)throw new DomainError("invalid model response");
   return result.response.trim();
  }

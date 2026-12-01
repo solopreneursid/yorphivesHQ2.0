@@ -8,7 +8,7 @@ export const SOURCES=Object.freeze({
  "worldbank-secure-servers":Object.freeze({url:"https://api.worldbank.org/v2/country/WLD/indicator/IT.NET.SECR.P6?format=json&per_page=5",publisher:"World Bank",origin:"Netcraft Secure Server Survey and World Bank population estimates",metric:"secure_servers_per_million",geo:"WLD",unit:"per_million",frequency:"annual",series:"IT.NET.SECR.P6",format:"wdi",terms:wbTerms,attribution:"World Bank, World Development Indicators, Netcraft and World Bank population estimates"}),
  "bls-us-unemployment":Object.freeze({url:"https://api.bls.gov/publicAPI/v1/timeseries/data/LNS14000000",publisher:"US Bureau of Labor Statistics",origin:"US Current Population Survey",metric:"unemployment_rate_sa",geo:"USA",unit:"percent",frequency:"monthly",series:"LNS14000000",format:"bls",terms:blsTerms,attribution:"US Bureau of Labor Statistics, Current Population Survey, seasonally adjusted unemployment rate"})
 });
-export const MODEL="@cf/meta/llama-3.2-3b-instruct";
+export const MODEL="@cf/openai/gpt-oss-20b";
 
 export const DISCOVERY=Object.freeze({
  "worldbank-catalog":Object.freeze({url:"https://api.worldbank.org/v2/topic/14/indicator?format=json&per_page=5&page=1",publisher:"World Bank",origin:"Indicator metadata catalog",format:"wdi_catalog",terms:wbTerms,attribution:"World Bank indicator catalog; verify dataset-specific rights",cooldown_hours:24}),

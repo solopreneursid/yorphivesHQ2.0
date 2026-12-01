@@ -8,6 +8,7 @@ import {intelligenceReport} from "./signals.mjs";
 import {page,script} from "./console.mjs";
 import {loginPage,appPage,founderScript} from "./founder.mjs";
 import {founderRecords} from "./founder-records.mjs";
+import {portableScript} from "./portable.mjs";
 import {enroll,revoke,attest} from "./reviewers.mjs";
 import {Intelligence,WorkersAIProvider} from "./intelligence.mjs";
 function intelligence(j,env){return new Intelligence(j,{provider:env.HQ2_AI?new WorkersAIProvider(env.HQ2_AI):null,researchEnabled:env.HQ2_RESEARCH_ENABLED==="true",aiEnabled:env.HQ2_AI_ENABLED==="true",costApproved:env.HQ2_COST_APPROVED==="true"});}
@@ -52,6 +53,7 @@ export default {
   if(req.method==="GET"&&p==="/health")return json({service:"hq2",release:RELEASE,mode:"cloud_runtime",status:"endpoint_available",operational_readiness_verified:false});
   if(req.method==="GET"&&(p==="/"||p==="/login"))return new Response(loginPage,{headers:{...headers,"content-type":"text/html; charset=utf-8"}});
   if(req.method==="GET"&&p==="/app")return new Response(appPage,{headers:{...headers,"content-type":"text/html; charset=utf-8"}});
+  if(req.method==="GET"&&p==="/portable.js")return new Response(portableScript,{headers:{...headers,"content-type":"text/javascript; charset=utf-8"}});
   if(req.method==="GET"&&p==="/founder.js")return new Response(founderScript,{headers:{...headers,"content-type":"text/javascript; charset=utf-8"}});
   if(req.method==="GET"&&p==="/advanced")return new Response(page,{headers:{...headers,"content-type":"text/html; charset=utf-8"}});
   if(req.method==="GET"&&p==="/console.js")return new Response(script,{headers:{...headers,"content-type":"text/javascript; charset=utf-8"}});
