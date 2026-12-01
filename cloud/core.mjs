@@ -1,4 +1,5 @@
 // Portable, provider-neutral journal and record-only intelligence domain.
+import {runtimeContinuity} from "./runtime-continuity.mjs";
 import {RESEARCH_TARGETS} from "./catalog.mjs";
 import {buildBriefing} from "./organization.mjs";
 export const RELEASE="0.28.0";
@@ -126,8 +127,9 @@ export class Journal {
   return {state:"recorded",actions:actions.length,worker_id:assigned};
  }
  async status(){
-  const head=await this.storage.head(),schedule=await this.storage.latest("schedule"),tick=await this.storage.latest("tick");
-  return {release:RELEASE,mode:"cloud_runtime",initialized:!!head,events:head?.seq??0,head_hash:head?.hash??ZERO,schedule_enabled:schedule?JSON.parse(schedule.payload).enabled:false,last_tick:tick?JSON.parse(tick.payload):null,capacity:MAX_EVENTS,memory_segment:head?.seq>FIRST_SEGMENT_LIMIT?2:1,first_segment_limit:FIRST_SEGMENT_LIMIT,policy:POLICY,live_inference_verified:false,full_chain_verified:false};
+  const head=await this.storage.head(),schedule=await this.storage.latest("schedule"),ticks=await this.storage.byKind("tick",48),tick=ticks[0]??null;
+  const runtime_continuity=runtimeContinuity(schedule,ticks);
+  return {release:RELEASE,mode:"cloud_runtime",initialized:!!head,events:head?.seq??0,head_hash:head?.hash??ZERO,schedule_enabled:schedule?JSON.parse(schedule.payload).enabled:false,last_tick:tick?JSON.parse(tick.payload):null,runtime_continuity,capacity:MAX_EVENTS,memory_segment:head?.seq>FIRST_SEGMENT_LIMIT?2:1,first_segment_limit:FIRST_SEGMENT_LIMIT,policy:POLICY,live_inference_verified:false,full_chain_verified:false};
  }
  async exportPage(after,limit){
   if(!Number.isSafeInteger(after)||after<0||!Number.isSafeInteger(limit)||limit<1||limit>32)throw new DomainError("invalid page");
